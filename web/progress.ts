@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from "react";
+import { scopedHeaders, waitingHistory } from "./offlineCache";
 import { api, demo } from "./api";
 import { t } from "./i18n";
 import type { Progress } from "../contracts";
@@ -12,6 +13,7 @@ export function clearProgress() {
 const inflight = new Set<string>();
 async function deliver(id: string, body: string, notify?: (e: Error) => void) {
   const key = prefix + id;
+  if (!navigator.onLine || (await waitingHistory(id))) return;
   if (inflight.has(key + body)) return;
   inflight.add(key + body);
   try {
@@ -19,7 +21,7 @@ async function deliver(id: string, body: string, notify?: (e: Error) => void) {
       method: "PUT",
       body,
       keepalive: true,
-      headers: { "Content-Type": "application/json" },
+      headers: { ...scopedHeaders(), "Content-Type": "application/json" },
     });
     if (
       !r.ok &&
@@ -47,9 +49,11 @@ export function useRetries() {
     retry();
     const timer = setInterval(retry, 30000);
     window.addEventListener("online", retry);
+    window.addEventListener("leaflow-replayed", retry);
     return () => {
       clearInterval(timer);
       window.removeEventListener("online", retry);
+      window.removeEventListener("leaflow-replayed", retry);
     };
   }, []);
 }

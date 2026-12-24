@@ -1,5 +1,12 @@
 import "./register";
 import {
+  config,
+  startCaching,
+  warmStart,
+  needNetwork,
+  localList,
+} from "./offlineCache";
+import {
   MenuLayer,
   SearchPanel,
   emptySearch,
@@ -115,8 +122,67 @@ function Icon({ f }: { f: Feed["feeds"] }) {
     />
   );
 }
+function timelineItems(rows: Row[]): Item[] {
+  return rows.map((row) => ({
+    row,
+    thumbnail: row.entries.thumbnail,
+    description: row.entries.description,
+    id: row.entries.id,
+    title: row.entries.title,
+    source: row.feeds.title,
+    published: row.entries.publishedAt,
+  }));
+}
 function App() {
   useRetries();
+  const [offline, setOffline] = useState(!navigator.onLine);
+  useEffect(() => {
+    if (demo) return;
+    const sync = (force: boolean) => {
+      if (navigator.onLine && !document.hidden)
+        void startCaching(force).catch(fail);
+    };
+    const reconnect = () => {
+      setOffline(false);
+      sync(true);
+    };
+    const otherTab = (e: StorageEvent) => {
+      if (e.key === "leaflow.offline" && e.oldValue && !e.newValue)
+        location.reload();
+    };
+    window.addEventListener("storage", otherTab);
+    const disconnected = () => {
+      setOffline(true);
+      if (config()) void client.invalidateQueries({ queryKey: ["list"] });
+    };
+    const focus = () => sync(false);
+    const refresh = () => {
+      void client.invalidateQueries();
+    };
+    const warn = () =>
+      tell(
+        tr(
+          "缓存空间不足或不可用，请检查缓存设置",
+          "Storage unavailable. Check cache settings.",
+        ),
+      );
+    window.addEventListener("online", reconnect);
+    window.addEventListener("offline", disconnected);
+    window.addEventListener("leaflow-replayed", refresh);
+    window.addEventListener("leaflow-cache-error", warn);
+    document.addEventListener("visibilitychange", focus);
+    const timer = setInterval(focus, 900000);
+    focus();
+    return () => {
+      window.removeEventListener("storage", otherTab);
+      clearInterval(timer);
+      window.removeEventListener("online", reconnect);
+      window.removeEventListener("offline", disconnected);
+      window.removeEventListener("leaflow-replayed", refresh);
+      window.removeEventListener("leaflow-cache-error", warn);
+      document.removeEventListener("visibilitychange", focus);
+    };
+  }, []);
   const [searching, setSearching] = useState(false);
   const [scope, setScope] = useState(
       () => localStorage.getItem("leaflow.scope") || "all",
@@ -232,6 +298,47 @@ function App() {
     p.tags,
     filter,
   ] as const;
+  // Show a cached first page while the authenticated timeline request is running.
+  useEffect(() => {
+    if (
+      !navigator.onLine ||
+      !config() ||
+      !title ||
+      !prefs.data ||
+      term ||
+      history ||
+      client.getQueryData(key)
+    )
+      return;
+    let active = true;
+    void localList({
+      ...filter,
+      dedup: p.dedup,
+      read: unread ? false : undefined,
+      limit: 40,
+    })
+      .then((r) => {
+        if (!active || client.getQueryData(key) || !r.data.length) return;
+        client.setQueryData(
+          key,
+          {
+            pages: [
+              {
+                items: timelineItems(r.data),
+                ascending: r.ascending,
+                next: r.nextCursor,
+              },
+            ],
+            pageParams: [""],
+          },
+          { updatedAt: 1 },
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [scope, title, prefs.data, unread, feeds.data]);
   const list = useInfiniteQuery({
     queryKey: key,
     enabled: !!prefs.data && !!title,
@@ -307,15 +414,7 @@ function App() {
         limit: 40,
         publishedAfter: after || undefined,
       });
-      const items: Item[] = r.data.map((row) => ({
-        row,
-        thumbnail: row.entries.thumbnail,
-        description: row.entries.description,
-        id: row.entries.id,
-        title: row.entries.title,
-        source: row.feeds.title,
-        published: row.entries.publishedAt,
-      }));
+      const items = timelineItems(r.data);
       return {
         items,
         ascending: r.ascending,
@@ -567,7 +666,10 @@ function App() {
     pendingRestore.current = false;
     const r = ruleFor(i);
     const external =
-      !command && r?.reading === "original" && safe(i.row?.entries.url);
+      navigator.onLine &&
+      !command &&
+      r?.reading === "original" &&
+      safe(i.row?.entries.url);
     if (external) window.open(external, "_blank", "noopener,noreferrer");
     else {
       setAction(command);
@@ -1285,6 +1387,7 @@ function App() {
     return () => window.removeEventListener("keydown", keys);
   });
   async function refresh(folder?: string) {
+    if (!navigator.onLine) return fail(needNetwork());
     if (busy) return;
     setBusy(true);
     try {
@@ -1342,6 +1445,9 @@ function App() {
         <div className="brand">
           <Waves />
           Leaflow
+          {offline && (
+            <small className="offline-indicator">{tr("离线", "Offline")}</small>
+          )}
           {demo ? (
             <small className="ml-auto">{t("公开演示")}</small>
           ) : (
@@ -1550,6 +1656,7 @@ function App() {
             <Menu />
           </button>
           <strong className="truncate mr-auto">{title}</strong>
+          {offline && <small className="mobile">{tr("离线", "Offline")}</small>}
           {!demo && (
             <button
               title={tr("搜索筛选", "Search filters")}
@@ -1569,7 +1676,7 @@ function App() {
                       ? tr("刷新列表", "Reload list")
                       : t("刷新全部订阅")
               }
-              disabled={busy}
+              disabled={busy || offline}
               onClick={() => void refresh()}
             >
               <RefreshCw className={busy ? "animate-spin" : ""} />
@@ -1671,7 +1778,7 @@ function App() {
                 </button>
                 <button
                   title={t("全部标为已读")}
-                  disabled={!title}
+                  disabled={!title || offline}
                   onClick={bulkMenu}
                 >
                   <CircleCheck />
@@ -1924,8 +2031,25 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("app")!).render(
-  <QueryClientProvider client={client}>
-    <App />
-  </QueryClientProvider>,
-);
+async function start() {
+  if (!demo && config()) {
+    const saved = await warmStart().catch(() => undefined);
+    if (saved?.feeds)
+      client.setQueryData(["feeds"], saved.feeds, { updatedAt: 1 });
+    const p = saved?.prefs;
+    if (p)
+      client.setQueryData(
+        ["prefs"],
+        { ...defaults, ...p.general, ...p.appearance, ...p.ai },
+        { updatedAt: 1 },
+      );
+    if (saved?.counts)
+      client.setQueryData(["counts"], saved.counts, { updatedAt: 1 });
+  }
+  createRoot(document.getElementById("app")!).render(
+    <QueryClientProvider client={client}>
+      <App />
+    </QueryClientProvider>,
+  );
+}
+void start();

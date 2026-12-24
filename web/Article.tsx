@@ -1,3 +1,11 @@
+import {
+  localArticle,
+  config,
+  cachedAI,
+  saveAI,
+  needNetwork,
+  type Part,
+} from "./offlineCache";
 import { highlight, Media, saveOffline, tr } from "./ReaderTools";
 import type { Rules } from "../contracts";
 import { t } from "./i18n";
@@ -219,6 +227,15 @@ function AI({
   useEffect(() => {
     const ac = new AbortController();
     async function read() {
+      const key = JSON.stringify([language, summary, full]);
+      const parts: Part[] = [];
+      if (!navigator.onLine) {
+        const saved = await cachedAI(id, key);
+        if (!saved) throw needNetwork();
+        set(saved);
+        note("");
+        return;
+      }
       const r = await request(
         "/ai/reader",
         { id, language, summary, full },
@@ -235,11 +252,15 @@ function AI({
         for (const line of lines) {
           if (!line.trim()) continue;
           const chunk: import("../models").ReaderEvent = JSON.parse(line);
-          if ("done" in chunk) return note("");
+          if ("done" in chunk) {
+            void saveAI(id, key, parts).catch(() => {});
+            return note("");
+          }
           if ("empty" in chunk || "error" in chunk)
             return note(
               "empty" in chunk ? t("暂无正文") : t("生成失败，请稍后重试"),
             );
+          parts.push(chunk);
           set((old) => [...old, chunk]);
         }
       }
@@ -301,7 +322,8 @@ export function Article({
   fail: (e: unknown) => void;
 }) {
   const [full, toggle] = useState(
-      action === "full" || (!restored && rules?.reading === "full"),
+      action === "full" ||
+        (navigator.onLine && !restored && rules?.reading === "full"),
     ),
     [ai, set] = useState(
       restored
@@ -318,6 +340,20 @@ export function Article({
     );
   const scroll = useRef<HTMLDivElement>(null);
   const { data: r, error } = useQuery(articleQuery(id));
+  useEffect(() => {
+    const key = ["article", id];
+    if (!navigator.onLine || !config() || client.getQueryData(key)) return;
+    let active = true;
+    void localArticle(id)
+      .then((row) => {
+        if (active && !client.getQueryData(key))
+          client.setQueryData(key, row, { updatedAt: 1 });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [id]);
   const body = useQuery({
     queryKey: ["full", id],
     enabled: full,
@@ -460,7 +496,11 @@ export function Article({
                 {full && body.isFetching ? (
                   t("正在提取…")
                 ) : full && body.isError ? (
-                  t("提取失败，请打开原文")
+                  <>
+                    {" "}
+                    {t("提取失败，请打开原文")}
+                    <Clean term={term} html={a.content || ""} />
+                  </>
                 ) : (full ? body.data : a.content) ? (
                   <Clean
                     term={term}

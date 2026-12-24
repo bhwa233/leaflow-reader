@@ -1,4 +1,6 @@
-import { OfflinePanel, tr } from "./ReaderTools";
+import { config, hasPending } from "./offlineCache";
+import { OfflineSettings } from "./OfflineSettings";
+import { tr } from "./ReaderTools";
 import { clearSaved } from "./offlineStore";
 import { clearProgress } from "./progress";
 import { Provider } from "./Provider";
@@ -12,6 +14,7 @@ import {
   Sparkles,
   Rss,
   Database,
+  HardDrive,
   Plug,
   Info,
   Plus,
@@ -31,6 +34,7 @@ const tabs = [
   [t("添加订阅"), Plus],
   [t("订阅管理"), Rss],
   [t("数据与密码"), Database],
+  [tr("离线与缓存", "Offline & cache"), HardDrive],
   [t("AI 模型"), Sparkles],
   [t("MCP 连接"), Plug],
   [t("关于"), Info],
@@ -100,6 +104,7 @@ export function Settings({
       oldest: Number(f.get("oldest")),
     };
     if (
+      navigator.onLine &&
       o.days &&
       (o.days !== options.data?.days ||
         o.keep_unread !== options.data?.keep_unread) &&
@@ -123,7 +128,8 @@ export function Settings({
       "PATCH",
     );
     await api("/settings/ai", { summary, actionLanguage }, "PATCH");
-    await api("/library/options", o, "PATCH");
+    if (navigator.onLine || !config())
+      await api("/library/options", o, "PATCH");
     await client.invalidateQueries();
     close();
   }
@@ -168,7 +174,9 @@ export function Settings({
           </nav>
           <fieldset disabled={busy}>
             <h2>{tab}</h2>
-            {tab === t("数据与密码") && <OfflinePanel />}
+            {tab === tr("离线与缓存", "Offline & cache") && (
+              <OfflineSettings run={run} />
+            )}
             {tab === t("阅读偏好") &&
               (options.data ? (
                 <form
@@ -294,7 +302,11 @@ export function Settings({
                   </label>
                   <label>
                     {t("文章排序")}
-                    <select name="oldest" defaultValue={options.data.oldest}>
+                    <select
+                      disabled={!navigator.onLine && !demo}
+                      name="oldest"
+                      defaultValue={options.data.oldest}
+                    >
                       <option value="0">{t("最新优先")}</option>
                       <option value="1">{t("最早优先")}</option>
                     </select>
@@ -302,7 +314,11 @@ export function Settings({
                   {!demo && (
                     <label>
                       {t("文章保留")}
-                      <select name="days" defaultValue={options.data?.days}>
+                      <select
+                        disabled={!navigator.onLine}
+                        name="days"
+                        defaultValue={options.data?.days}
+                      >
                         {[0, 30, 90, 180].map((n) => (
                           <option key={n} value={n}>
                             {n ? n + t(" 天") : t("永久")}
@@ -317,6 +333,7 @@ export function Settings({
                       <input
                         type="checkbox"
                         name="keep"
+                        disabled={!navigator.onLine}
                         defaultChecked={!!options.data?.keep_unread}
                       />
                     </label>
@@ -564,6 +581,18 @@ export function Settings({
           <button
             onClick={() =>
               run(async () => {
+                if (
+                  !demo &&
+                  config() &&
+                  (await hasPending()) &&
+                  !confirm(
+                    tr(
+                      "仍有未同步的修改，退出会丢弃这些修改。继续吗？",
+                      "Discard pending changes and sign out?",
+                    ),
+                  )
+                )
+                  return;
                 await api("/better-auth/sign-out", {});
                 clearSaved();
                 clearProgress();

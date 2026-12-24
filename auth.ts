@@ -89,6 +89,14 @@ export function configure(app: App, mcp: typeof import("./mcp.ts").mcp) {
         return c.redirect("/login");
       return c.json({ code: 401 }, 401);
     }
+    // The personal edition has one fixed user ID. Distinguish re-created accounts too.
+    const owner =
+      session.user.id + "-" + new Date(session.user.createdAt).getTime();
+    if (path === "/library/offline-owner" && c.req.method === "GET")
+      return c.json({ owner });
+    const scope = c.req.header("X-Leaflow-Owner");
+    if ((path === "/library/offline-changes" || scope) && scope !== owner)
+      return c.json({ code: 409 }, 409, { "X-Leaflow-Reset": "1" });
     if (path === "/library/password" && c.req.method === "POST") {
       const { currentPassword, newPassword } = await c.req.json<{
         currentPassword: unknown;

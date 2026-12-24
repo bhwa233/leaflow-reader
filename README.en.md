@@ -20,7 +20,15 @@ The demo runs on a separate Worker with 12 sample articles. Try search, bookmark
 
 - The interface supports English and Simplified Chinese. It follows the browser language on first use. Switch languages at the bottom of the login screen or sidebar. Your browser remembers the choice. Feed content is unchanged. Set the AI translation language separately under Preferences.
 - Open the site over HTTPS or localhost. Use the install action in a supported browser. On iPhone or iPad, use Share → Add to Home Screen in Safari.
-- Use Save offline to keep article text in this browser. Reopen the app offline to read it. Images and media are not downloaded. Anyone using this browser can read saved copies without signing in. Delete copies under Settings or sign out to clear them.
+
+## Offline reading
+
+Include `0011_offline.sql` when upgrading the personal edition. Automatic caching starts by default after sign-in. Offline copies are readable without signing in again. On shared devices, turn it off under **Settings → Offline & cache**. Your browser remembers this choice. Once the first sync finishes, reopen the same browser or installed PWA offline to browse folders, search cached articles, read, adjust typography and bookmark items. Automatic caching is unavailable in the public demo.
+
+- Defaults cover 30 days of listings and up to 1,000 recent bodies from the past 7 days, with priority for bookmarks. The 200 MB budget is enforced during sync. Usage estimates include articles, AI results and images, excluding app files, indexes and manual text copies.
+- Inline image downloads are opt-in. Your browser contacts image hosts directly, downloading eligible HTTPS images in batches where cross-origin access is allowed, up to 5 MB each. Audio and video are excluded. Cached summaries, translations and extracted text work offline. New results require a connection.
+- Pending edits retry on startup, foregrounding and reconnect. While open, Leaflow checks a manifest about every 15 minutes and downloads changes. Read flags and bookmarks merge independently by timestamp. Keep device clocks accurate. Remote changes take priority for conflicting preference fields. Use **Sync now** before a trip.
+- Storage is specific to this browser and domain. Anyone using the browser can read offline copies without signing in. Feed URLs may include secrets. Enable only on private devices. Clearing automatic downloads disables caching and preserves manual text copies. Signing out clears local copies and pending edits. Browsers may evict storage. Keep separate backups.
 
 ## Local development
 

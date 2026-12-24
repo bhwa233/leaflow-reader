@@ -1,3 +1,4 @@
+import { localAPI, forgetAccount, scopedHeaders } from "./offlineCache";
 import type {
   Repair,
   Hub,
@@ -28,7 +29,13 @@ import { QueryClient } from "@tanstack/react-query";
 export const demo = document.documentElement.dataset.demo === "true";
 export const client = new QueryClient({
   defaultOptions: {
-    queries: { retry: false, staleTime: 20000, refetchOnWindowFocus: false },
+    mutations: { networkMode: "always" },
+    queries: {
+      networkMode: "always",
+      retry: false,
+      staleTime: 20000,
+      refetchOnWindowFocus: false,
+    },
   },
 });
 export function request(
@@ -55,12 +62,17 @@ export async function request(
     cache: "no-store",
     keepalive: path === "/reads" && !!body,
     headers: {
+      ...scopedHeaders(),
       ...(!form && body ? { "Content-Type": "application/json" } : {}),
       ...(path === "/library/provider" ? { "X-Leaflow-BYOK": "1" } : {}),
       ...(path === "/library/mcp" ? { "X-Folo-MCP": "1" } : {}),
     },
     body: form ? body : body ? JSON.stringify(body) : undefined,
   });
+  if (r.status === 409 && r.headers.get("X-Leaflow-Reset")) {
+    await forgetAccount();
+    location.replace("/login");
+  }
   if (r.status === 401) location.replace("/login");
   if (!r.ok)
     throw Error(
@@ -180,7 +192,14 @@ export async function api(
       body,
       method ?? (body ? "POST" : "GET"),
     );
-  return (await request(path, body, method)).json();
+  if (path === "/better-auth/sign-out" || path === "/library/password") {
+    const r = await request(path, body, method);
+    if (!demo) await forgetAccount();
+    return r.json();
+  }
+  return localAPI(path, body, method ?? (body ? "POST" : "GET"), async () =>
+    (await request(path, body, method)).json(),
+  );
 }
 export const defaults: Prefs = {
   listMode: "article",

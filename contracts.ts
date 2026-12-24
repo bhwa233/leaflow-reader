@@ -56,3 +56,25 @@ export const media = z
   )
   .max(24);
 export type Attachment = z.infer<typeof media>[number];
+
+export const offlineChanges = z
+  .array(
+    z.object({
+      id,
+      at: z.number().int().positive(),
+      kind: z.enum(["read", "star", "opened"]),
+      value: z.boolean(),
+    }),
+  )
+  .min(1)
+  .max(50);
+export type OfflineChange = z.infer<typeof offlineChanges>[number];
+export type OfflineIndex = {
+  id: string;
+  seen: number;
+  star: string | null;
+  revision: number;
+  opened: number | null;
+  progress: number | null;
+  progress_at: number | null;
+};

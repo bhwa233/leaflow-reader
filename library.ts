@@ -1,4 +1,9 @@
-import { rules, media } from "./contracts.ts";
+import {
+  rules,
+  media,
+  offlineChanges,
+  type OfflineIndex,
+} from "./contracts.ts";
 import { repair, hub, progress } from "./contracts.ts";
 import type {
   FeedBackup,
@@ -11,6 +16,7 @@ import type {
   PreferenceRow,
 } from "./types.ts";
 import {
+  visible,
   previewColumn,
   previewUrl,
   all,
@@ -46,6 +52,53 @@ function page(c: Ctx) {
   return after;
 }
 export function library(app: App) {
+  // A compact manifest allows clients to fetch only changed metadata and missing bodies.
+  app.get("/library/offline-index", async (c) => {
+    const cursor = c.req.query("after") || "";
+    if (cursor && !/^\d{13,19}$/.test(cursor)) invalid();
+    const stars = c.req.query("stars") === "1";
+    const data = await all<OfflineIndex>(
+      c.env.DB,
+      `SELECT i.id,i.seen,i.star,i.offline_revision AS revision,h.opened,h.progress,h.progress_at
+      FROM items i JOIN feeds f ON f.id=i.feed LEFT JOIN reading_history h ON h.entry=i.id
+      WHERE i.id>? AND ((i.published>=? AND f.active=1 AND ${visible}) ${stars ? "OR i.star IS NOT NULL" : ""})
+      ORDER BY i.id LIMIT 1000`,
+      cursor,
+      date(Date.now() - 30 * 86400000),
+    );
+    return c.json({ data });
+  });
+  app.post("/library/offline-changes", async (c) => {
+    const changes = offlineChanges.parse(await c.req.json<unknown>());
+    const db = c.env.DB;
+    const now = Date.now();
+    await db.batch(
+      changes.map(({ kind, id, value, at }) => {
+        const stamp = Math.min(at, now);
+        if (kind === "opened")
+          return db
+            .prepare(
+              "INSERT INTO reading_history(entry,opened) SELECT id,? FROM items WHERE id=? ON CONFLICT(entry) DO UPDATE SET opened=excluded.opened WHERE excluded.opened>reading_history.opened",
+            )
+            .bind(stamp, id);
+        if (kind === "read")
+          return db
+            .prepare(
+              "UPDATE items SET seen=?,seen_at=?,undo_group=NULL WHERE id=? AND seen_at<?",
+            )
+            .bind(Number(value), stamp, id, stamp);
+        return db
+          .prepare("UPDATE items SET star=?,star_at=? WHERE id=? AND star_at<?")
+          .bind(value ? date(stamp) : null, stamp, id, stamp);
+      }),
+    );
+    const states = await all<{ id: string; seen: number; star: string | null }>(
+      db,
+      "SELECT id,seen,star FROM items WHERE id IN (SELECT value FROM json_each(?))",
+      JSON.stringify(changes.map((c) => c.id)),
+    );
+    return c.json({ states });
+  });
   app.put("/library/rules/:id", async (c) => {
     const id = c.req.param("id");
     if (!validId(id)) invalid();
