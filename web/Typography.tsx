@@ -1,10 +1,15 @@
+import { FontPicker } from "./Fonts";
 import { useMutation } from "@tanstack/react-query";
 import { t } from "./i18n";
 import { RotateCcw } from "lucide-react";
 import { client, api, defaults, type Prefs } from "./api";
 type ReadingStyle = Pick<
   Prefs,
-  "readerFontFamily" | "contentFontSize" | "contentLineHeight" | "readerWidth"
+  | "interfaceFontFamily"
+  | "readerFontFamily"
+  | "contentFontSize"
+  | "contentLineHeight"
+  | "readerWidth"
 >;
 export function Typography({
   p,
@@ -13,25 +18,7 @@ export function Typography({
   p: Prefs;
   fail: (e: unknown) => void;
 }) {
-  const { mutate } = useMutation({
-    scope: { id: "reading-style" },
-    mutationKey: ["reading-style"],
-    mutationFn: (patch: Partial<ReadingStyle>) =>
-      api("/settings/appearance", patch, "PATCH"),
-    onError: fail,
-    onSettled: () => {
-      if (client.isMutating({ mutationKey: ["reading-style"] }) === 1)
-        return client.invalidateQueries({ queryKey: ["prefs"] });
-    },
-  });
-  function update(patch: Partial<ReadingStyle>) {
-    void client.cancelQueries({ queryKey: ["prefs"] });
-    client.setQueryData<Prefs>(["prefs"], (prev) => ({
-      ...(prev ?? p),
-      ...patch,
-    }));
-    mutate(patch);
-  }
+  const update = useAppearance(fail);
   return (
     <>
       <button
@@ -87,23 +74,12 @@ export function Typography({
           </div>
         </div>
         <div className="type-line">
-          <span>{t("字体")}</span>
-          <div className="type-options">
-            {[
-              ["system-ui", t("系统默认")],
-              ["sans-serif", t("黑体")],
-              ["serif", t("宋体")],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                style={{ fontFamily: value }}
-                aria-pressed={p.readerFontFamily === value}
-                onClick={() => update({ readerFontFamily: value })}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <span>{t("阅读字体")}</span>
+          <FontPicker
+            label={t("阅读字体")}
+            value={p.readerFontFamily}
+            onChange={(readerFontFamily) => update({ readerFontFamily })}
+          />
         </div>
         <div className="type-line">
           <span>{t("行距")}</span>
@@ -149,4 +125,27 @@ export function Typography({
       </div>
     </>
   );
+}
+
+export function useAppearance(fail: (e: unknown) => void) {
+  const { mutate } = useMutation({
+    scope: { id: "reading-style" },
+    mutationKey: ["reading-style"],
+    mutationFn: (patch: Partial<ReadingStyle>) =>
+      api("/settings/appearance", patch, "PATCH"),
+    onError: fail,
+    onSettled: () => {
+      if (client.isMutating({ mutationKey: ["reading-style"] }) === 1)
+        return client.invalidateQueries({ queryKey: ["prefs"] });
+    },
+  });
+  function update(patch: Partial<ReadingStyle>) {
+    void client.cancelQueries({ queryKey: ["prefs"] });
+    client.setQueryData<Prefs>(["prefs"], (prev) => ({
+      ...(prev ?? defaults),
+      ...patch,
+    }));
+    mutate(patch);
+  }
+  return update;
 }

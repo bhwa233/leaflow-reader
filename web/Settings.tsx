@@ -1,3 +1,5 @@
+import { FontPicker } from "./Fonts";
+import { useAppearance } from "./Typography";
 import { config, hasPending } from "./offlineCache";
 import { OfflineSettings } from "./OfflineSettings";
 import { tr } from "./ReaderTools";
@@ -65,6 +67,7 @@ export function Settings({
     [token, reveal] = useState(""),
     [url, address] = useState(""),
     [found, preview] = useState<{ title: string; url: string }>();
+  const updateFont = useAppearance((e) => say(message(e)));
   const options = useQuery({
     queryKey: ["options"],
     queryFn: () => api("/library/options"),
@@ -91,7 +94,6 @@ export function Settings({
       contentFontSize,
       contentLineHeight,
       theme,
-      readerFontFamily,
       summary,
       actionLanguage,
       scrollMarkUnread,
@@ -122,7 +124,6 @@ export function Settings({
         contentFontSize,
         contentLineHeight,
         theme,
-        readerFontFamily,
         interfaceSize: prefs.interfaceSize ?? "standard",
       },
       "PATCH",
@@ -257,17 +258,24 @@ export function Settings({
                     />
                   </label>
                   <label>
-                    {t("字体")}
-                    <select
-                      value={prefs.readerFontFamily}
-                      onChange={(e) =>
-                        edit({ ...prefs, readerFontFamily: e.target.value })
+                    {t("界面字体")}
+                    <FontPicker
+                      label={t("界面字体")}
+                      value={p.interfaceFontFamily}
+                      onChange={(interfaceFontFamily) =>
+                        updateFont({ interfaceFontFamily })
                       }
-                    >
-                      <option value="system-ui">{t("系统默认")}</option>
-                      <option value="sans-serif">{t("黑体")}</option>
-                      <option value="serif">{t("宋体")}</option>
-                    </select>
+                    />
+                  </label>
+                  <label>
+                    {t("阅读字体")}
+                    <FontPicker
+                      label={t("阅读字体")}
+                      value={p.readerFontFamily}
+                      onChange={(readerFontFamily) =>
+                        updateFont({ readerFontFamily })
+                      }
+                    />
                   </label>
                   <label>
                     {t("主题")}

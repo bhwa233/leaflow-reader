@@ -293,7 +293,18 @@ try {
   await shot("typography");
   await menu.getByLabel("增大字号").click();
   await menu.getByText("紧凑", { exact: true }).click();
-  await menu.getByText("宋体").click();
+  const font = menu.getByLabel("阅读字体");
+  assert.equal(await font.locator("option").count(), 10);
+  await font.selectOption("SimSun");
+  for (const selector of ["article>h1", ".body"]) {
+    assert.match(
+      await p
+        .locator(selector)
+        .first()
+        .evaluate((el) => getComputedStyle(el).fontFamily),
+      /SimSun/,
+    );
+  }
   const saved = () =>
     p.waitForResponse(
       (r) =>
@@ -316,9 +327,11 @@ try {
       .locator("[aria-pressed=true]")
       .allTextContents()
       .then((v) => v.join(",")),
-    "宋体,紧凑,窄",
+    "紧凑,窄",
   );
+  assert.equal(await font.inputValue(), "SimSun");
   await Promise.all([saved(), menu.getByText("恢复默认").click()]);
+  assert.equal(await font.inputValue(), "system-ui");
   await p.waitForFunction(
     () =>
       getComputedStyle(document.querySelector(".body")!).fontSize === "16px",
@@ -358,7 +371,20 @@ try {
   await title(2).click();
   await p.getByText("设置", { exact: true }).click();
   await p.locator("select[name=oldest]").waitFor();
+  await p.getByLabel("界面字体").selectOption("Microsoft YaHei");
+  await p.waitForFunction(() =>
+    getComputedStyle(document.querySelector("main")!).fontFamily.includes(
+      "Microsoft YaHei",
+    ),
+  );
+  assert.equal(
+    await p.locator("dialog").getByLabel("阅读字体").inputValue(),
+    "system-ui",
+  );
   await shot("settings");
+  await p.getByLabel("界面字体").click();
+  await shot("interface-font-options");
+  await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "AI 模型" }).click();
   await p.getByLabel("服务商").selectOption("custom");
   await p.getByLabel("接口地址").fill("https://example.org/v1");
@@ -513,7 +539,41 @@ try {
   await p.locator(".body").waitFor();
   await shot("mobile");
   await aa.click();
+  await p.emulateMedia({ colorScheme: "dark" });
+  for (const family of ["Sans", "Serif"]) {
+    const kind = family.toLowerCase();
+    await font.selectOption("Source Han " + family + " SC");
+    await p.waitForFunction(
+      (name) =>
+        getComputedStyle(document.querySelector(".body")!).fontFamily.includes(
+          name,
+        ),
+      "Source Han " + family + " SC",
+    );
+    // A locally installed face takes priority over the web font.
+    const link = p.locator('link[href="/assets/han-' + kind + '/font.css"]');
+    if (await link.count()) {
+      await p.waitForFunction(
+        (path) =>
+          Array.from(document.styleSheets).some((sheet) =>
+            sheet.href?.endsWith(path),
+          ),
+        "/assets/han-" + kind + "/font.css",
+      );
+      const count = await p.evaluate(
+        async (name) =>
+          (await document.fonts.load('16px "Leaflow-' + name + '"', "阅读"))
+            .length,
+        kind,
+      );
+      assert(count > 0);
+      console.log("PASS Source Han", family, "Chinese glyphs");
+    }
+  }
   await shot("mobile-type");
+  await font.click();
+  await shot("mobile-font-options");
+  await p.keyboard.press("Escape");
   await p.keyboard.press("Escape");
   await p.locator(".reader").waitFor();
   await p.getByText("返回", { exact: true }).click();

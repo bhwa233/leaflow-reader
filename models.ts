@@ -167,6 +167,7 @@ export type Prefs = {
   contentFontSize: number;
   contentLineHeight: number;
   theme: string;
+  interfaceFontFamily: string;
   readerFontFamily: string;
   readerWidth: "narrow" | "standard" | "wide";
 };

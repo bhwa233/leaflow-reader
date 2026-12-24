@@ -9,6 +9,7 @@ import {
 import { insertTranslations } from "./inlineTranslation";
 import { highlight, Media, saveOffline, tr } from "./ReaderTools";
 import type { Rules } from "../contracts";
+import { fontFamily } from "./Fonts";
 import { t } from "./i18n";
 import { useRef, useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -445,7 +446,7 @@ export function Article({
         <article className="reading-page" data-width={p.readerWidth}>
           {r && a ? (
             <>
-              <h1>
+              <h1 style={{ fontFamily: fontFamily(p.readerFontFamily) }}>
                 {!demo && safe(a.url) ? (
                   <a href={safe(a.url)} target="_blank" rel="noreferrer">
                     {heading}
@@ -553,7 +554,7 @@ export function Article({
                 style={{
                   fontSize: p.contentFontSize,
                   lineHeight: p.contentLineHeight,
-                  fontFamily: p.readerFontFamily,
+                  fontFamily: fontFamily(p.readerFontFamily),
                 }}
               >
                 {full && body.isFetching ? (

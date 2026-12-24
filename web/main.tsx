@@ -1,4 +1,5 @@
 import "./register";
+import { fontFamily, useWebFont } from "./Fonts";
 import {
   config,
   startCaching,
@@ -224,6 +225,8 @@ function App() {
     refetchOnWindowFocus: true,
   });
   const p = prefs.data || defaults;
+  useWebFont(p.interfaceFontFamily);
+  useWebFont(p.readerFontFamily);
   const [categoryDraft, setCategoryDraft] = useState("");
   const scale =
     p.interfaceSize === "small" ? -1 : p.interfaceSize === "large" ? 1 : 0;
@@ -1423,7 +1426,12 @@ function App() {
   }
   return (
     <main
-      style={{ "--nav-width": width + "px" } as React.CSSProperties}
+      style={
+        {
+          fontFamily: fontFamily(p.interfaceFontFamily),
+          "--nav-width": width + "px",
+        } as React.CSSProperties
+      }
       data-size={p.interfaceSize || "standard"}
       data-theme={p.theme}
       className={"pane-" + pane}

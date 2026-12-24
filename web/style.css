@@ -127,7 +127,8 @@ button.primary:hover {
 small,
 kbd,
 .timeline p {
-  font: 12px/1.6 system-ui;
+  font-size: 12px;
+  line-height: 1.6;
   color: var(--muted);
 }
 a,
@@ -542,7 +543,8 @@ header a {
   opacity: 0.8;
 }
 .empty h2 {
-  font: 500 17px system-ui;
+  font-weight: 500;
+  font-size: 17px;
   margin: 14px 0 18px;
   color: var(--ink);
 }
@@ -878,6 +880,7 @@ footer {
   }
   .typography {
     top: 60px;
+    width: min(400px, calc(100vw - 28px));
   }
   .reading-page > h1 {
     font-size: 22px;
@@ -1322,4 +1325,47 @@ dialog:has(.offline-panel) .panel {
 }
 .reading-page h1 .translated-line {
   margin-bottom: 0;
+}
+
+.font-picker {
+  width: min(56%, 220px);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 7px 10px;
+  text-overflow: ellipsis;
+}
+.type-line .font-picker {
+  width: 78%;
+  font-size: 13px;
+}
+@supports (appearance: base-select) {
+  .font-picker,
+  .font-picker::picker(select) {
+    appearance: base-select;
+  }
+  .font-picker::picker(select) {
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 6px 20px #0002;
+    margin-block: 4px;
+    max-height: min(264px, 42dvh);
+    overflow-y: auto;
+  }
+  .font-picker option {
+    min-height: 38px;
+    padding: 6px 10px;
+    cursor: pointer;
+  }
+  .font-picker option::checkmark {
+    order: 1;
+    margin-left: auto;
+  }
+  .font-picker option:is(:checked, :hover, :focus-visible) {
+    background: var(--selected);
+  }
+}
+.body :is(code, pre, kbd, samp) {
+  font-family: ui-monospace, monospace;
 }

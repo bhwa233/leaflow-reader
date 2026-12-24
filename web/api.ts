@@ -212,6 +212,7 @@ export const defaults: Prefs = {
   contentFontSize: 16,
   contentLineHeight: 1.75,
   theme: "system",
+  interfaceFontFamily: "system-ui",
   readerFontFamily: "system-ui",
   readerWidth: "standard",
 };

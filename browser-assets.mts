@@ -1,9 +1,33 @@
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  readdirSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
 import { spawnSync } from "node:child_process";
 
 export async function scripts(outdir: string) {
+  // Keep the segmented fonts out of the initial bundle and offline shell.
+  for (const kind of ["sans", "serif"]) {
+    const src = "node_modules/cn-fontsource-source-han-" + kind + "-sc-vf";
+    const dest = outdir + "/assets/han-" + kind;
+    mkdirSync(dest, { recursive: true });
+    for (const file of readdirSync(src)) {
+      if (file.endsWith(".woff2"))
+        copyFileSync(src + "/" + file, dest + "/" + file);
+    }
+    copyFileSync("licenses/source-han-" + kind + ".txt", dest + "/LICENSE.txt");
+    const css = readFileSync(src + "/font.css", "utf8")
+      .replaceAll(
+        /font-family: '[^']+';/g,
+        "font-family: 'Leaflow-" + kind + "';",
+      )
+      .replaceAll("font-display: block", "font-display: swap");
+    writeFileSync(dest + "/font.css", css);
+  }
   const options = {
     outdir,
     entryNames: "[name]",
