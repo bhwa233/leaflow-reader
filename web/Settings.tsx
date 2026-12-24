@@ -586,38 +586,47 @@ export function Settings({
           </fieldset>
         </div>
         <footer>
-          <button
-            onClick={() =>
-              run(async () => {
-                if (
-                  !demo &&
-                  config() &&
-                  (await hasPending()) &&
-                  !confirm(
-                    tr(
-                      "仍有未同步的修改，退出会丢弃这些修改。继续吗？",
-                      "Discard pending changes and sign out?",
-                    ),
-                  )
-                )
-                  return;
-                await api("/better-auth/sign-out", {});
-                clearSaved();
-                clearProgress();
-                localStorage.removeItem("leaflow.scope");
-                localStorage.removeItem("leaflow.folds");
-                for (const key of Object.keys(sessionStorage))
+          {demo ? (
+            <a
+              href="https://github.com/bhwa233/leaflow-reader"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Leaflow on GitHub ↗
+            </a>
+          ) : (
+            <button
+              onClick={() =>
+                run(async () => {
                   if (
-                    key.startsWith("leaflow.last.") ||
-                    key.startsWith("leaflow.offset.")
+                    config() &&
+                    (await hasPending()) &&
+                    !confirm(
+                      tr(
+                        "仍有未同步的修改，退出会丢弃这些修改。继续吗？",
+                        "Discard pending changes and sign out?",
+                      ),
+                    )
                   )
-                    sessionStorage.removeItem(key);
-                location.replace("/login");
-              })
-            }
-          >
-            {t("退出登录")}
-          </button>
+                    return;
+                  await api("/better-auth/sign-out", {});
+                  clearSaved();
+                  clearProgress();
+                  localStorage.removeItem("leaflow.scope");
+                  localStorage.removeItem("leaflow.folds");
+                  for (const key of Object.keys(sessionStorage))
+                    if (
+                      key.startsWith("leaflow.last.") ||
+                      key.startsWith("leaflow.offset.")
+                    )
+                      sessionStorage.removeItem(key);
+                  location.replace("/login");
+                })
+              }
+            >
+              {t("退出登录")}
+            </button>
+          )}
           <output>{busy ? t("处理中…") : note}</output>
         </footer>
       </div>

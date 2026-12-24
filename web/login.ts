@@ -1,6 +1,5 @@
 export {};
 
-const demo = document.documentElement.dataset.demo === "true";
 const en =
   (localStorage.getItem("leaflow.language") ||
     (navigator.language.startsWith("zh") ? "zh-CN" : "en")) === "en";
@@ -11,19 +10,10 @@ lang.onclick = () => {
   localStorage.setItem("leaflow.language", en ? "zh-CN" : "en");
   location.reload();
 };
-if (demo) {
-  document.querySelector("#intro")!.textContent = en
-    ? "Public demo · Username test · Password test"
-    : "公开演示 · 账号 test · 密码 test";
-  document.querySelector("#username")!.textContent = en ? "Username" : "账号";
-  document.querySelector<HTMLInputElement>("input[name=email]")!.type = "text";
-}
 if (en) {
   document.title = "Sign in · Leaflow";
-  if (!demo) {
-    document.querySelector("#intro")!.textContent = "Personal RSS reader";
-    document.querySelector("#username")!.textContent = "Email";
-  }
+  document.querySelector("#intro")!.textContent = "Personal RSS reader";
+  document.querySelector("#username")!.textContent = "Email";
   document.querySelector("#password-label")!.textContent = "Password";
   document.querySelector("form button")!.textContent = "Sign in";
 }

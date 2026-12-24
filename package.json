@@ -41,13 +41,28 @@
   "scripts": {
     "typecheck": "tsc -p . && tsc -p web && tsc -p tsconfig.tools.json && tsc -p tsconfig.sw.json",
     "lint": "oxlint .",
-    "test": "node migration-test.mts && node api-test.mts && node ai-test.mts && node mcp-test.mts",
+    "test": "node migration-test.mts && node api-test.mts && node ai-test.mts && node mcp-test.mts && node demo-feed-test.mts",
     "test:ui": "node dev-ui.mts && node reading-ui.mts && node offline-ui.mts",
     "build:web": "node web.mts",
     "db:local": "wrangler d1 migrations apply DB --local",
     "dev": "wrangler dev -c wrangler.web.json --local --ip 127.0.0.1 --port 8788",
     "dry-run": "wrangler deploy -c wrangler.web.json --dry-run",
-    "test:reading": "npm run test:ui"
+    "test:reading": "npm run test:ui",
+    "build": "npm run build:web",
+    "deploy": "wrangler d1 migrations apply DB --remote -c wrangler.web.json && wrangler deploy -c wrangler.web.json"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "cloudflare": {
+    "bindings": {
+      "BETTER_AUTH_SECRET": {
+        "description": "Generate a unique secret with openssl rand -hex 32. Keep it for future deployments."
+      },
+      "INITIAL_EMAIL": {
+        "description": "Email address for your private reader account."
+      },
+      "INITIAL_PASSWORD": {
+        "description": "Choose a unique password (12\u2013128 characters). Remove both INITIAL secrets after signing in."
+      }
+    }
+  }
 }

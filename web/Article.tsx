@@ -428,7 +428,7 @@ export function Article({
             >
               <Bookmark fill={r.collections ? "currentColor" : "none"} />
             </button>
-            {!demo && (
+            {safe(a.url) && (
               <a
                 data-key="o"
                 title={t("打开原文")}
@@ -447,7 +447,7 @@ export function Article({
           {r && a ? (
             <>
               <h1 style={{ fontFamily: fontFamily(p.readerFontFamily) }}>
-                {!demo && safe(a.url) ? (
+                {safe(a.url) ? (
                   <a href={safe(a.url)} target="_blank" rel="noreferrer">
                     {heading}
                   </a>
@@ -463,7 +463,7 @@ export function Article({
                 >
                   {r.feeds.title}
                 </button>
-                　{a.author}　{date(a.publishedAt)}
+                {a.author && " · " + a.author} · {date(a.publishedAt)}
               </small>
               {!demo && (
                 <div className="tools">

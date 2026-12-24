@@ -128,6 +128,16 @@ try {
     "/site-icon?domain=example.org",
   ])
     await call(path, "GET", undefined, 401);
+  await call(
+    "/better-auth/sign-in/email",
+    "POST",
+    { email: "stranger@example.org", password: "not-the-owner-123" },
+    401,
+  );
+  assert.equal(
+    await db.prepare("SELECT email FROM user").first("email"),
+    "reader@example.org",
+  );
   await login();
   await call("/subscriptions", "POST", {}, 403, {
     origin: "https://evil.invalid",

@@ -186,7 +186,7 @@ export async function api(
   body?: unknown,
   method?: string,
 ): Promise<unknown> {
-  if (demo && path !== "/better-auth/sign-out")
+  if (demo)
     return (await import("./demo")).demoApi(
       path,
       body,

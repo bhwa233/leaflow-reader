@@ -1,40 +1,62 @@
 # Leaflow
 
-**简体中文** · [English](README.en.md)
+**English** · [简体中文](README.zh-CN.md) · [Live demo](https://leaflow-demo.404174262.workers.dev/) · [Move from Folo](docs/from-folo.md)
 
-个人 RSS 阅读器。单个 Cloudflare Worker 提供 React 阅读页、Better Auth 登录和 API，D1 保存订阅、文章、设置、历史和阅读进度。Cron 定时刷新，Workers AI 提供摘要与翻译。仅供单账号部署，未开放注册。
+Leaflow is a single-user RSS reader that runs in your Cloudflare account. Follow RSS, Atom and JSON feeds, read offline, and sync bookmarks and reading progress across devices. One Worker serves the app and refreshes feeds on a schedule. D1 stores your library. No VPS required.
 
-![Leaflow](docs/reader.png)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/bhwa233/leaflow-reader)
 
-## 在线体验
+![Leaflow in English with folders, a chronological article list and the reading pane](docs/reader-en.png)
 
-[打开 Leaflow 演示站](https://leaflow-demo.404174262.workers.dev/)
+## Try it
 
-| 账号 | 密码 |
-| --- | --- |
-| `test` | `test` |
+[Open the demo](https://leaflow-demo.404174262.workers.dev/) directly. Browse **Live RSS → Cloudflare Blog** for recent summaries and click a headline to read the original. The demo checks the [public feed](https://blog.cloudflare.com/rss/) on page load with a 15-minute cache. If the feed is unavailable, 12 sample articles still work.
 
-演示站使用独立 Worker 和 12 篇示例文章。可试用列表切换、搜索、收藏、历史和 Aa 排版。状态仅保存在当前浏览器，退出登录不会清空。演示站没有生产数据库、AI 或 MCP 绑定，不开放订阅管理、数据导入和密码修改。公开体验账号不能用于个人版。
+Try **J** and **K** to move between stories, **/** to search, or **Aa** to change the reading font. Bookmarks and preferences stay in this browser. Live stories leave the demo as newer ones arrive. The demo has no private database, imports, automatic offline downloads, AI or MCP access.
 
-## 语言和安装
+<details>
+<summary>Mobile reading in dark mode</summary>
 
-- 界面支持简体中文和英文。首次打开跟随浏览器语言，在登录页底部或侧栏底部切换，当前浏览器会记住选择。文章原文不变，AI 翻译语言可在阅读偏好里单独设置。
-- PWA 需要 HTTPS 或 localhost。用支持安装的浏览器打开网站，在地址栏或菜单中选择安装。iPhone 和 iPad 可在 Safari 分享菜单选择「添加到主屏幕」。
+<img src="docs/mobile-en.png" width="320" alt="English article in Leaflow on a phone in dark mode">
 
-## 离线阅读
+</details>
 
-个人版升级时请包含 `0011_offline.sql`。个人版联网登录后默认自动缓存，离线查看无需重新登录。共享设备请在「设置 → 离线与缓存」关闭自动缓存，当前浏览器会记住选择。首次同步完成后，可以断网重开同一浏览器或已安装的 PWA，浏览分类、搜索缓存内容、阅读正文、修改排版和收藏。公开演示站不提供自动缓存。
+## Deploy your own reader
 
-- 默认保留最近 30 天的列表和最近 7 天内最多 1000 篇正文，优先保留收藏。自动缓存预算默认 200 MB，在同步时清理。用量是文章、AI 结果和图片的估算值，不包含应用文件、索引或手动保存的纯文本。
-- 正文图片默认不下载。开启后浏览器直接向图片站点请求支持跨域读取的 HTTPS 图片，每张最多 5 MB，分批下载。音视频不缓存。断网可查看本机已缓存的摘要、翻译和提取结果，生成新结果需要联网。
-- 应用启动、回到前台或恢复网络时重试未提交的修改。前台约每 15 分钟核对文章清单，按需下载变更。已读和收藏分别按修改时间合并，请保持设备时钟准确。排版设置冲突时保留已在其他设备修改的字段。出行前可以点击「立即同步」。
-- 缓存属于当前浏览器和域名。离线副本无需登录即可查看，订阅链接也可能包含密钥，请只在私人设备开启。清理自动缓存会关闭该功能，保留逐篇手动保存的纯文本。主动退出登录会清除本机副本和待同步操作。浏览器可能回收存储空间，离线缓存不能替代备份。
+1. [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/bhwa233/leaflow-reader) and connect your Git provider. Choose a Worker name and a **new** D1 database for the `DB` binding. Keep the Workers AI binding. Cloudflare usage limits and charges may apply.
+2. Set these **Worker secrets**. Never commit their values. If a prompt is missing, add the secret under **Settings → Variables and Secrets** before signing in.
 
-## 从源码构建
+   | Secret | Value |
+   | --- | --- |
+   | `BETTER_AUTH_SECRET` | A unique random secret of at least 32 characters. Generate one with `openssl rand -hex 32` and keep it for future deployments. |
+   | `INITIAL_EMAIL` | The email address you will use to sign in. |
+   | `INITIAL_PASSWORD` | A unique password of 12–128 characters. |
 
-项目使用严格模式 TypeScript。个人版入口为 `worker.ts`，演示版入口为 `demo.ts`。共享数据模型和 API 类型位于 `models.ts`，Worker 绑定位于 `types.ts`。Node 脚本使用 `.mts`，由 Node 直接运行。`npm run typecheck` 分别检查 Worker、React 页面、Node 脚本和 Service Worker。
+3. Check that Workers Builds uses `npm run build` and `npm run deploy`. Cloudflare builds the UI, applies D1 migrations and publishes the private Worker. These commands are for Cloudflare's build settings.
+4. Open the new Worker URL and sign in with the credentials above. On an empty database Leaflow initializes the owner from the two initial secrets. Public registration stays closed. After signing in, remove **only** `INITIAL_EMAIL` and `INITIAL_PASSWORD` from the Worker. Changing these secrets cannot reset an existing account.
+5. Add a feed or [import subscriptions from Folo](docs/from-folo.md). For a private installation, you only need the personal Worker.
 
-使用 Node 22.23+ 和 npm。执行以下命令。
+See the [Cloudflare deployment button documentation](https://developers.cloudflare.com/workers/platform/deploy-buttons/) for account setup and [manual deployment](#manual-deployment) for existing installations.
+
+## Language and installation
+
+- The interface supports English and Simplified Chinese. It follows the browser language on first use. Switch languages at the bottom of the login screen or sidebar. Your browser remembers the choice. Feed content is unchanged. Set the AI translation language separately under Preferences.
+- Open the site over HTTPS or localhost. Use the install action in a supported browser. On iPhone or iPad, use Share → Add to Home Screen in Safari.
+
+## Offline reading
+
+Include `0011_offline.sql` when upgrading the personal edition. Automatic caching starts by default after sign-in. Offline copies are readable without signing in again. On shared devices, turn it off under **Settings → Offline & cache**. Your browser remembers this choice. Once the first sync finishes, reopen the same browser or installed PWA offline to browse folders, search cached articles, read, adjust typography and bookmark items. Automatic caching is unavailable in the public demo.
+
+- Defaults cover 30 days of listings and up to 1,000 recent bodies from the past 7 days, with priority for bookmarks. The 200 MB budget is enforced during sync. Usage estimates include articles, AI results and images, excluding app files, indexes and manual text copies.
+- Inline image downloads are opt-in. Your browser contacts image hosts directly, downloading eligible HTTPS images in batches where cross-origin access is allowed, up to 5 MB each. Audio and video are excluded. Cached summaries, translations and extracted text work offline. New results require a connection.
+- Pending edits retry on startup, foregrounding and reconnect. While open, Leaflow checks a manifest about every 15 minutes and downloads changes. Read flags and bookmarks merge independently by timestamp. Keep device clocks accurate. Remote changes take priority for conflicting preference fields. Use **Sync now** before a trip.
+- Storage is specific to this browser and domain. Anyone using the browser can read offline copies without signing in. Feed URLs may include secrets. Enable only on private devices. Clearing automatic downloads disables caching and preserves manual text copies. Signing out clears local copies and pending edits. Browsers may evict storage. Keep separate backups.
+
+## Local development
+
+Leaflow uses strict TypeScript. The private and demo entry points are `worker.ts` and `demo.ts`. Shared data models and API types live in `models.ts`, and Worker bindings live in `types.ts`. Node runs the `.mts` scripts directly. `npm run typecheck` checks the Worker, React app, Node scripts and service worker separately.
+
+Use Node 22.23+ and npm.
 
 ```sh
 npm ci
@@ -42,58 +64,58 @@ npm run build:web
 npm run db:local
 ```
 
-在项目目录创建仅本人可读的 .dev.vars，设置 ADMIN_EMAIL、ADMIN_PASSWORD 和独立的 BETTER_AUTH_SECRET。密码长度为 9 至 128 个字符，密钥至少 32 个随机字符。不要提交该文件。执行 node seed.mts 一次，再运行 npm run dev 打开 http://127.0.0.1:8788 。调用 Workers AI 需要可用的绑定和账户额度。
+Create a private, untracked `.dev.vars` file containing ADMIN_EMAIL, ADMIN_PASSWORD (9–128 characters) and a unique random BETTER_AUTH_SECRET (at least 32 characters). Run `node seed.mts` once, then `npm run dev` and open http://127.0.0.1:8788. Workers AI requires a binding and available quota.
 
-Vite 编译 web 目录。构建同时生成 .web 静态资源和 wrangler.web.json，同源模式移除 WEB_ORIGIN。请修改 wrangler.jsonc 后重新构建。勿在源码或配置中硬编码凭据。
+Vite builds the React app from `web`. The build generates `.web` and `wrangler.web.json`, removing WEB_ORIGIN for same-origin use. Edit `wrangler.jsonc` before building.
 
-## 部署
+## Manual deployment
 
-1. 在 Cloudflare 创建 D1 数据库，把 `wrangler.jsonc` 里的全零 UUID 替换为数据库 ID，并填写对应的数据库名和 Worker 名。默认使用 workers.dev，可选绑定自己的域名。
-2. 在 Cloudflare 设置独立的 `BETTER_AUTH_SECRET`。首次部署并完成迁移后，在本地创建仅本人可读的 `.wrangler/private/initial.json`，填写 `LOGIN_EMAIL` 和 `ADMIN_PASSWORD` 两个 JSON 字段。确认目标数据库后运行 `node seed.mts --remote`，成功后删除该文件。已有实例无需再次初始化。
-3. 个人版和演示站各自关联同一个 GitHub 仓库的 main 分支，使用独立的 Workers Builds 触发器。两者都在 Cloudflare 使用 `npm run build:web` 构建，推送到 main 后自动发布。仅部署个人版时无需创建演示站。
+1. Create a D1 database in Cloudflare. Replace the all-zero UUID in `wrangler.jsonc` with its ID and set the database and Worker names. The default uses workers.dev. A custom domain is optional.
+2. Set a unique `BETTER_AUTH_SECRET` in Cloudflare. After the first deployment and migrations, create a local, owner-only `.wrangler/private/initial.json` with JSON fields `LOGIN_EMAIL` and `ADMIN_PASSWORD`. Verify the target database, run `node seed.mts --remote`, then delete the file. Skip this for existing installations.
+3. Give each Worker its own Workers Builds trigger linked to the same GitHub main branch. Both run `npm run build:web` in Cloudflare and deploy automatically on push. Skip the demo trigger for a private-only installation.
 
-可选配置：如需在公开仓库外管理部署目标，可以在个人版 Workers Builds 的加密构建变量中设置 `LEAFLOW_DEPLOY_TARGET`。值为 JSON 对象，包含 `worker`、`database`、`databaseId` 和域名数组 `domains`。首个域名为主站，可选的 `legacy` 必须是数组中的其他域名。未设置时沿用 `wrangler.jsonc`。请勿在演示版配置此变量。
+Optionally set the encrypted Workers Builds variable `LEAFLOW_DEPLOY_TARGET` on the personal Worker to keep deployment targets outside Git. Supply a JSON object with `worker`, `database`, `databaseId` and an array of hostnames named `domains`. The first domain is primary. Optional `legacy` must be a secondary domain. When unset, the build uses `wrangler.jsonc`. Leave it unset for the demo.
 
-| 构建任务 | Cloudflare 部署命令 |
+| Build target | Cloudflare deploy command |
 | --- | --- |
-| 个人版 | `npx wrangler d1 migrations apply DB --remote -c wrangler.web.json && npx wrangler deploy -c wrangler.web.json` |
-| 演示站 | `npx wrangler deploy -c wrangler.demo.json` |
+| Personal | `npx wrangler d1 migrations apply DB --remote -c wrangler.web.json && npx wrangler deploy -c wrangler.web.json` |
+| Public demo | `npx wrangler deploy -c wrangler.demo.json` |
 
-演示站使用独立的 `leaflow-demo` Worker 和 workers.dev 地址，仅绑定静态资源。不要将它的入口或公开账号配置给个人版。可通过 `DEMO_URL=https://你的演示域名 node demo-test.mts` 验证演示站。
+The separate `leaflow-demo` Worker uses workers.dev and only a static assets binding. Never use its entry point for a private instance.
 
-## 使用
+## Using Leaflow
 
-- 点击正文工具栏的「翻译」默认逐段显示双语对照。选择「仅译文」可隐藏原文，再点「翻译」恢复原文。切换显示方式复用当前译文，浏览器会记住选择。
-- 点击分组名查看组内文章，点击箭头展开订阅。按 / 搜索，J 和 K 切换文章。标为已读与浏览历史独立。
-- 默认收起分类。单击分类名、空白或数字查看该分类，点击箭头或桌面双击分类名切换展开状态。右键或手机长按分类可刷新该组、重命名、添加订阅或取消分组。双击文章、中键或按住 Ctrl / ⌘ 点击打开原文。界面字号在「设置 → 阅读偏好」中独立调整。当前标签页按列表记忆滚动位置和最近打开的文章。
-- 右键单击文章或订阅，手机上长按。右滑文章切换已读，左滑切换收藏。点击侧栏底部「设置」旁的键盘图标，或按 `?` 查看快捷键。按 `N` / `P` 跳到下一篇或上一篇未读文章，按 `]` 切换到下一个有未读文章的订阅。
-- 列表的勾选菜单可按时间或当前可见范围标记已读。文章菜单可标记上方或下方。批量操作后 8 秒内可撤销最近一批。
-- 搜索筛选支持分组、订阅、日期、已读状态、收藏、字段和标签。文章菜单可以添加多个标签。侧栏选项可隐藏已读源、排序，或在全部文章中合并不同订阅的相同链接。此选项只改变显示，各源仍分别统计未读。
-- 拖动分组、订阅或侧栏右边缘可调整布局。在订阅管理中设置单源视图、阅读方式、自动已读、自动摘要或翻译、屏蔽词和暂停刷新。暂停后仍可手动刷新。音视频和图片附件可在正文中打开。
-- 设置中可同步偏好、调整刷新间隔、批量移动或退订、导入导出 OPML、下载 JSON 备份和合并恢复。备份可能包含带密钥的网址。退订会删除该源未收藏的文章，自动清理默认关闭。
-- 支持 RSS、Atom、JSON Feed。可选配置 RSSHUB_BASE，将 rsshub:// 路径转到自有实例。外部站点可能拒绝抓取。仅导入可信订阅。
-- AI 功能会将所选文章内容交给绑定的模型，按账户用量计费。自动摘要默认关闭。
-- 在设置中生成 MCP 令牌，客户端使用站点的 /mcp 地址、Streamable HTTP 和 Bearer 验证。默认只读。重发令牌会使旧令牌失效。通过设置修改密码会退出所有设备并撤销 MCP 令牌。
+- Select **Translate** to see each translation below the original paragraph. Choose **Translation only** to hide the original or select **Translate** again to return to the source. Switching views reuses the translation and remembers your choice in this browser.
+- Select a folder to see its articles. Use the arrow to expand it. Press / to search and J or K to navigate. Read flags and reading history are separate.
+- Folders start collapsed. Select the name or count to browse a folder. Use the arrow or double-click the name to toggle expansion. Right-click or long-press for folder actions. Double-click, middle-click or Ctrl / Cmd-click an article to open the original. Adjust interface size independently in reading preferences. The current browser tab remembers list positions and last opened articles.
+- Right-click or long-press an article or feed for actions. Swipe right to toggle read status or left to toggle a bookmark. Click the keyboard icon next to Settings at the bottom of the sidebar or press `?` to see all shortcuts. Press `N` / `P` for the next or previous unread article and `]` for the next feed with unread items.
+- Use the check menu to mark visible or older articles as read. The article menu can mark items above or below it. Undo the latest batch within eight seconds.
+- Filter by folder, feed, date, status, field or tag. Assign tags in the article menu. Sidebar options include sorting, hiding read feeds and collapsing identical links from different feeds in All. Per-feed unread counts stay separate.
+- Drag feeds, folders or the sidebar edge to adjust the layout. Configure layout, reading mode, automatic read flags, AI, excluded keywords and refresh per feed. Paused feeds still allow manual refresh. Audio, video and image attachments appear in the reader.
+- Manage subscriptions, OPML imports and exports, JSON backups and retention in Settings. Protect backups because feed URLs may contain secrets. Unsubscribing removes unbookmarked articles. Automatic cleanup is off by default.
+- RSS, Atom and JSON Feed are supported. Set RSSHUB_BASE to resolve rsshub:// links through your own instance. Import only trusted sources.
+- AI features send selected article content to the configured model and may incur usage charges. Automatic summaries are off by default.
+- Generate an MCP token in Settings and connect to `/mcp` using Streamable HTTP and Bearer authentication. Tokens are read-only by default. Rotation invalidates the previous token. Password changes sign out every device and revoke the MCP token.
 
-## 验证与许可
+## Tests and license
 
-运行 npm run typecheck、npm run lint、npm test、npm run build:web、npm run test:ui 和 npm run dry-run。UI 测试默认使用 /usr/bin/chromium，可通过 CHROMIUM 指定路径。测试使用本地虚构数据。
+Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run test:ui`. Browser tests use Chromium and local sample data. Use `DEMO_URL=https://your-demo.example node demo-test.mts` to check a demo deployment.
 
-本版本自有代码采用 [MIT 许可证](LICENSE)。第三方依赖及素材的来源见 [NOTICE.md](NOTICE.md) 和设置中的第三方许可。
+Original code is [MIT licensed](LICENSE). See [NOTICE.md](NOTICE.md) and the third-party notices in Settings.
 
-## 订阅修复与同步
+## Feed repair and sync
 
-- Leaflow 可独立运行。设置 → 订阅管理 → 仅看异常可查看失败次数和最近成功时间。可单独重试，或输入新地址验证。验证失败会保留原配置。
-- RSSHub 为可选外部服务。实例设置优先于 `RSSHUB_BASE`，仅用于新增的 `rsshub://` 链接。已有地址默认不变。批量检查会向所选实例发送路径和查询参数，请仅使用可信实例。确认切换后，验证成功的订阅改用新地址抓取，保留原 ID 和历史记录。OPML 导出当前抓取地址，JSON 备份保留两种地址。
-- 返回窗口时同步阅读状态。文章预加载只使用内存。断网时待同步的进度暂存在浏览器中，重连后重试。分组和上次选择保存在本机，滚动位置保存在当前标签页。
-- 升级使用迁移 `0008_refresh.sql`。空闲轮次不再写入刷新记录，清理任务每小时运行。每日简报已停用，旧表保留。
+- Leaflow runs independently. In Settings → Manage feeds, filter by errors to inspect failures and the last successful refresh. Retry a feed or validate a replacement URL. Failed validation leaves the old configuration intact.
+- RSSHub is optional. The saved instance takes precedence over `RSSHUB_BASE` for new `rsshub://` URLs. Existing URLs stay unchanged by default. Bulk tests send paths and query parameters to the chosen instance. Use only trusted instances. Confirming the switch changes the fetch URL only for verified feeds, preserving IDs and history. OPML exports the active fetch URL. JSON backups include both URLs.
+- Returning to the window syncs reading state. Prefetched articles stay in memory. Pending progress is stored locally and retried on reconnect. The browser remembers folders and selection, and each tab retains scroll positions.
+- Migration `0008_refresh.sql` supports this upgrade. Idle runs no longer write refresh logs. Cleanup runs hourly. Daily briefs are disabled and the old table is retained.
 
-GitHub Actions 在 PR 和 main 推送时运行测试。部署需要在自己的 Cloudflare 账户中单独配置 Workers Builds。
+GitHub Actions runs tests on pull requests and pushes to main. Configure Workers Builds separately in your own Cloudflare account to deploy.
 
-## 自带 API 密钥（BYOK）
+## Bring your own key (BYOK)
 
-个人版默认使用 Workers AI。升级应用迁移 `0009_byok.sql` 后，打开「设置 → AI 模型」，选择「OpenAI 兼容接口」。输入 HTTPS 基础地址（如 `https://api.openai.com/v1`）、服务商提供的模型名称和 API Key，然后点击「测试并保存」。支持使用 Bearer 认证的 Chat Completions 接口。测试会发送一条简短消息，失败时原配置不变。
+Workers AI remains the default. After migration `0009_byok.sql`, open Settings → AI model in the private edition and select OpenAI-compatible API. Enter an HTTPS base URL (such as `https://api.openai.com/v1`), model ID and API key. Select Test and save. The provider must support Chat Completions with Bearer authentication. A short probe message verifies the connection before replacing the previous settings.
 
-- 摘要和翻译共用一个模型，自动摘要也会发送文章内容。只向可信服务商授权，调用可能计费。请求失败时不会自动转发给其他服务商。
-- Worker 使用从 `BETTER_AUTH_SECRET` 派生的密钥加密 API Key 后存入 D1。接口地址和模型名以明文保存，不要把密钥写入地址。配置查询和应用备份不包含密钥。更换接口地址、轮换认证密钥或从应用备份恢复后，需重新输入 API Key。
-- 切回 Workers AI 可保留配置。选择「删除密钥」会清除本应用中的配置并恢复 Workers AI。撤销密钥需在服务商处操作。公开演示版不支持 BYOK。
+- Summaries and translations share the model. Automatic summaries also send article text to this provider. Use a trusted provider. Calls may incur charges. Failed requests are never retried with another provider.
+- The Worker encrypts the API key in D1 using a key derived from `BETTER_AUTH_SECRET`. The endpoint and model are stored in plain text. Keep credentials out of the URL. Settings responses and app backups exclude the key. Re-enter it after changing endpoints, rotating the auth secret or restoring an app backup.
+- Switching to Workers AI retains the configuration. Delete key removes the app's copy and restores Workers AI. To revoke the key, use the provider's dashboard. BYOK is unavailable in the public demo.

@@ -1,5 +1,6 @@
 // Public examples only. Each browser owns a separate set of reading preferences.
 import { language } from "./i18n";
+import type { Row } from "../models";
 const en = language === "en";
 const sources = en
   ? ["City Walks", "Developer Notes", "Weekend Books", "Field Notes"]
@@ -9,7 +10,10 @@ const stories = en
       [
         "A morning walk along the canal",
         "The first ferry arrived before sunrise. The towpath wakes up half an hour before the high street.",
+        "At the lock, a man in a yellow coat was pulling a rope hand over hand. For a minute the water looked still. Then the blue stripe on the side of his boat disappeared behind the stone wall.",
         "My walk took me past a bakery, a bicycle workshop and an iron bridge. On the way back, I switched banks to catch the light on the house numbers.",
+        "I had walked this stretch a hundred times on my way to the station. Until today I had never noticed the little enamel signs under each bridge. They give the distance to the next lock in miles and quarters.",
+        "By the time I reached the bakery again, the shutters were up. I bought two rolls and took the long way home.",
       ],
       [
         "Putting feeds back in chronological order",
@@ -145,7 +149,17 @@ type State = {
 };
 type DemoRequest = import("../models").ReaderRequest &
   Partial<import("../models").Prefs> & { oldest?: number; value?: number };
-export function demoApi(path: string, body: unknown, method = "GET"): unknown {
+// Use one snapshot per visit so lists, search and read counts agree.
+const news = fetch("/demo/news", { signal: AbortSignal.timeout(5000) })
+  .then(async (response) => (response.ok ? await response.json() : []))
+  .then((items): Row["entries"][] => (Array.isArray(items) ? items : []))
+  .catch(() => []);
+export async function demoApi(
+  path: string,
+  body: unknown,
+  method = "GET",
+): Promise<unknown> {
+  const live = await news;
   const b: DemoRequest = body && typeof body === "object" ? body : {};
   const state: State = JSON.parse(localStorage.getItem(key) || "null") ?? {
     start: Date.now(),
@@ -165,7 +179,7 @@ export function demoApi(path: string, body: unknown, method = "GET"): unknown {
     refreshIntervalMinutes: null,
     feeds: { id: String(i + 1), title, url: "", siteUrl: "" },
   }));
-  const rows = stories.map(([title, description, ...paragraphs], i) => {
+  const rows: Row[] = stories.map(([title, description, ...paragraphs], i) => {
     const id = String(i + 1),
       source = feeds[i % feeds.length];
     const thumbnail = i % 3 === 0 ? "/assets/ocean.png" : undefined;
@@ -179,7 +193,15 @@ export function demoApi(path: string, body: unknown, method = "GET"): unknown {
         title,
         description,
         author: en ? "Leaflow Demo" : "Leaflow 示例",
-        publishedAt: new Date(state.start - i * 3600000).toISOString(),
+        publishedAt: new Date(
+          Math.min(
+            state.start,
+            live.length
+              ? Date.parse(live[0].publishedAt) - 3600000
+              : state.start,
+          ) -
+            i * 3600000,
+        ).toISOString(),
         thumbnail,
         content: [description, ...paragraphs]
           .map((t) => "<p>" + t + "</p>")
@@ -187,6 +209,33 @@ export function demoApi(path: string, body: unknown, method = "GET"): unknown {
       },
     };
   });
+  if (live.length) {
+    const source = {
+      id: "cloudflare",
+      title: "Cloudflare Blog",
+      url: "https://blog.cloudflare.com/rss/",
+      siteUrl: "https://blog.cloudflare.com/",
+    };
+    feeds.unshift({
+      feedId: source.id,
+      title: source.title,
+      category: en ? "Live RSS" : "实时 RSS",
+      view: 0,
+      refreshIntervalMinutes: null,
+      feeds: source,
+    });
+    rows.push(
+      ...live.map((entries) => ({
+        entries,
+        feeds: source,
+        read: !!state.reads[entries.id],
+        collections: state.stars[entries.id] ? {} : undefined,
+      })),
+    );
+    rows.sort((a, b) =>
+      b.entries.publishedAt.localeCompare(a.entries.publishedAt),
+    );
+  }
   if (state.oldest) rows.reverse();
   const selected = rows.filter(
     (r) =>
@@ -251,7 +300,8 @@ export function demoApi(path: string, body: unknown, method = "GET"): unknown {
       break;
     case "/library/search":
       data = simple.filter((x) =>
-        (x.title + x.content + x.source)
+        [x.title, x.content, x.source]
+          .join(" ")
           .toLowerCase()
           .includes((searchParams.get("q") || "").toLowerCase()),
       );

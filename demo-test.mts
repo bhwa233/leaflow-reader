@@ -11,13 +11,15 @@ try {
   });
   p.setDefaultTimeout(12000);
   p.on("pageerror", (e) => console.log(e.message.slice(0, 120)));
+  // Also exercise the built-in examples without the upstream feed.
+  await p.route("**/demo/news", (r) => r.fulfill({ json: [] }));
   await p.goto(base + "/");
-  await p.locator("input[name=email]").fill("test");
-  await p.locator("input[name=password]").fill("wrong");
-  await p.locator("form button").first().click();
-  await p.getByText(/登录失败/).waitFor();
-  await p.locator("input[name=password]").fill("test");
-  await p.locator("form button").first().click();
+  assert.equal(await p.locator("input[type=password]").count(), 0);
+  assert.equal(
+    (await p.request.post(base + "/better-auth/sign-in/email")).status(),
+    405,
+  );
+  assert.equal((await p.context().cookies()).length, 0);
   await p.locator(".item").first().waitFor();
   assert.equal(await p.locator(".item").count(), 12);
   await p.getByText("公开演示", { exact: true }).waitFor();
@@ -73,11 +75,30 @@ try {
     .getByText("A morning walk along the canal", { exact: true })
     .waitFor();
   await p.getByText("Settings", { exact: true }).click();
-  await p.getByText("Sign out").click();
-  await p.waitForURL(base + "/login");
-  await p.getByRole("button", { name: "Sign in", exact: true }).waitFor();
+  assert.equal(await p.getByText("Sign out").count(), 0);
+  await p.getByText("Leaflow on GitHub", { exact: false }).waitFor();
+  await p.unroute("**/demo/news");
+  const sample = await p.request.get(base + "/demo/news");
+  assert.equal(sample.status(), 200);
+  const news = await sample.json();
+  assert(news.length > 0 && news.length <= 5);
+  for (const item of news)
+    assert.equal(new URL(item.url).origin, "https://blog.cloudflare.com");
+  await p.goto(base + "/login");
+  await p.locator(".item").first().waitFor();
+  assert.equal(p.url(), base + "/");
+  await p
+    .locator(".item")
+    .filter({ hasText: "Cloudflare Blog" })
+    .first()
+    .click();
+  await p.locator(".body").waitFor();
+  assert.match(
+    (await p.locator("article h1 a").getAttribute("href")) ?? "",
+    /^https:\/\/blog\.cloudflare\.com\//,
+  );
   console.log(
-    "PASS public demo, local favorites, isolated API, offline fallback, reconnect and logout",
+    "PASS live RSS, direct demo, local favorites, isolated API, offline fallback and legacy login link",
   );
 } finally {
   await browser.close();

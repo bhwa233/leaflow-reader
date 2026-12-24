@@ -1,4 +1,3 @@
-import { seed } from "./seed.mts";
 import { readFileSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "esbuild";
@@ -23,6 +22,8 @@ const mf = new Miniflare(
         d1Databases: ["DB"],
         bindings: {
           ADMIN_EMAIL: "reader@example.org",
+          INITIAL_EMAIL: "reader@example.org",
+          INITIAL_PASSWORD: "local-test-only-123",
           BETTER_AUTH_SECRET: crypto.randomUUID(),
           WEB_ORIGIN: "http://localhost:2234",
           RSSHUB_BASE: "https://example.org",
@@ -85,6 +86,5 @@ await db.exec(readFileSync("migrations/0008_refresh.sql", "utf8"));
 await db.exec(readFileSync("migrations/0009_byok.sql", "utf8"));
 await db.exec(readFileSync("migrations/0010_reader.sql", "utf8"));
 await db.exec(readFileSync("migrations/0011_offline.sql", "utf8"));
-await db.exec(await seed("reader@example.org", "local-test-only-123"));
 await mf.ready;
 export { mf, db };

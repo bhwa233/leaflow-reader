@@ -15,6 +15,8 @@ export interface Bindings {
   AI?: { run(model: string, input: ChatInput): Promise<ChatOutput> };
   AI_MODEL?: string;
   ADMIN_EMAIL?: string;
+  INITIAL_EMAIL?: string;
+  INITIAL_PASSWORD?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
   LEGACY_HOST?: string;
