@@ -1,0 +1,1 @@
+CREATE TABLE mcp_access(id INTEGER PRIMARY KEY CHECK(id=1), digest TEXT NOT NULL, writable INTEGER NOT NULL, created TEXT NOT NULL);

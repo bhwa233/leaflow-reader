@@ -1,0 +1,12 @@
+ALTER TABLE feeds ADD COLUMN fetch_url TEXT;
+ALTER TABLE feeds ADD COLUMN last_success INTEGER;
+ALTER TABLE feeds ADD COLUMN lease INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE feeds ADD COLUMN queued INTEGER NOT NULL DEFAULT 0;
+UPDATE feeds SET last_success=checked WHERE failures=0;
+ALTER TABLE reading_history ADD COLUMN progress_at INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE hub_config(id INTEGER PRIMARY KEY CHECK(id=1), base TEXT NOT NULL);
+CREATE INDEX due_active ON feeds(next,id) WHERE active=1;
+CREATE INDEX manual_queue ON feeds(id) WHERE active=1 AND queued=1;
+CREATE INDEX unread_count ON items(feed) WHERE seen=0;
+CREATE INDEX starred_timeline ON items(star DESC,id DESC) WHERE star IS NOT NULL;
+CREATE INDEX feed_timeline ON items(feed,published DESC,id DESC);

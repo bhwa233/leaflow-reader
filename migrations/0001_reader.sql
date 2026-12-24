@@ -1,0 +1,8 @@
+CREATE TABLE sessions (digest TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+CREATE TABLE attempts (ip TEXT PRIMARY KEY, failures INTEGER NOT NULL, reset INTEGER NOT NULL);
+CREATE TABLE feeds (id TEXT PRIMARY KEY,url TEXT NOT NULL UNIQUE,title TEXT NOT NULL, siteUrl TEXT,description TEXT,active INTEGER NOT NULL DEFAULT 1,alias TEXT,category TEXT,view INTEGER NOT NULL DEFAULT 0,created TEXT NOT NULL,minutes INTEGER,next INTEGER NOT NULL DEFAULT 0,failures INTEGER NOT NULL DEFAULT 0,error TEXT,etag TEXT,modified TEXT);
+CREATE INDEX due ON feeds(next);
+CREATE TABLE items (id TEXT PRIMARY KEY,feed TEXT NOT NULL REFERENCES feeds(id) ON DELETE CASCADE,guid TEXT NOT NULL,url TEXT,title TEXT,author TEXT,content TEXT,description TEXT,published TEXT NOT NULL,inserted TEXT NOT NULL,seen INTEGER NOT NULL DEFAULT 0,star TEXT,UNIQUE(feed,guid));
+CREATE INDEX timeline ON items(published DESC,id DESC);
+CREATE INDEX unread ON items(feed,seen);
+CREATE INDEX stars ON items(star) WHERE star IS NOT NULL;

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Leaflow · 离线</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        display: grid;
+        place-content: center;
+        min-height: 100dvh;
+        margin: 0;
+        text-align: center;
+        font: 16px system-ui;
+      }
+      img {
+        margin: auto;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      p {
+        opacity: 0.72;
+      }
+      button {
+        font: inherit;
+        padding: 0.6em 1em;
+        border-radius: 9px;
+        cursor: pointer;
+      }
+      details {
+        text-align: left;
+        width: min(88vw, 680px);
+        padding: 12px 0;
+        border-bottom: 1px solid #8886;
+        overflow-wrap: anywhere;
+      }
+      article {
+        white-space: pre-wrap;
+        line-height: 1.8;
+        margin: 20px 0;
+      }
+      summary {
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <img src="/icon-192.png" width="60" alt="" />
+    <h1>Leaflow 暂时离线</h1>
+    <p>请连接网络后重新打开阅读器。</p>
+    <button>重新连接</button>
+    <script src="/offline.js"></script>
+  </body>
+</html>

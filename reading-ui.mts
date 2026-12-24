@@ -1,0 +1,533 @@
+import { chromium } from "playwright-core";
+import { mf, db } from "./local.mts";
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+const base = "http://127.0.0.1:8787";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+});
+async function login() {
+  const context = await browser.newContext({
+    locale: "zh-CN",
+    viewport: { width: 1684, height: 939 },
+  });
+  const p = await context.newPage();
+  p.setDefaultTimeout(9000);
+  p.on("response", (r) => {
+    if (
+      /settings|\/reads|reading-history|site-icon/.test(r.url()) &&
+      !r.url().includes("assets")
+    )
+      console.log(r.status(), r.request().method(), r.url());
+  });
+  p.on("pageerror", (e) => console.log(e.message.slice(0, 100)));
+  await context.route("**/*", (r) => {
+    const u = new URL(r.request().url());
+    if (u.href === "https://example.org/cover.png?a=1&b=2")
+      return r.fulfill({ path: ".ui-test/assets/ocean.png" });
+    if (u.origin !== base) return r.abort();
+    if (u.pathname.startsWith("/timeline/") || u.pathname === "/")
+      return r.fulfill({ path: ".ui-test/index.html" });
+    if (existsSync(".ui-test" + u.pathname))
+      return r.fulfill({ path: ".ui-test" + u.pathname });
+    return r.continue();
+  });
+  const res = await p.request.post(base + "/better-auth/sign-in/email", {
+    data: { email: "reader@example.org", password: "local-test-only-123" },
+    headers: { origin: base },
+  });
+  assert.ok(res.ok());
+  await p.goto(base + "/login.html");
+  await p.waitForLoadState("load");
+  if (process.env.SHOTS)
+    await p.screenshot({ path: process.env.SHOTS + "/login.png" });
+  await p.goto(base + "/");
+  await p.locator(".item").first().waitFor();
+  await p.waitForTimeout(2100);
+  return p;
+}
+try {
+  await db
+    .prepare(
+      "INSERT INTO feeds(id,url,title,siteUrl,created) VALUES ('123456789012345678','https://example.org/rss','阅读测试','https://example.org/',?)",
+    )
+    .bind(new Date().toISOString())
+    .run();
+  for (let i = 0; i < 25; i++) {
+    const t = new Date(Date.now() - i * 60000).toISOString();
+    await db
+      .prepare(
+        "INSERT INTO items(id,feed,guid,title,url,content,published,inserted) VALUES (?,'123456789012345678',?,?,'https://example.org/test','<p>Reading test.</p>',?,?)",
+      )
+      .bind("1234567890123456" + (10 + i), String(i), "阅读测试文章 " + i, t, t)
+      .run();
+  }
+  await db
+    .prepare("UPDATE items SET content=? WHERE title='阅读测试文章 2'")
+    .bind("<p>长文进度测试段落</p>".repeat(160))
+    .run();
+  await db
+    .prepare(
+      "UPDATE items SET description=?,content=? WHERE title='阅读测试文章 0'",
+    )
+    .bind(
+      "这是文章的预览摘要。",
+      '<img src="https://example.org/cover.png?a=1&amp;b=2">',
+    )
+    .run();
+  const p = await login();
+  await p.locator(".item").first().click({ button: "right" });
+  await p.getByRole("menuitem", { name: "复制标题" }).waitFor();
+  await p.keyboard.press("Escape");
+  await p.locator('.timeline [title="全部标为已读"]').click();
+  await p.getByRole("menuitem", { name: "标记可见文章" }).click();
+  await p.locator(".toast button").click();
+  await p.locator(".toast button").waitFor({ state: "hidden" });
+  await p.locator('[title="搜索筛选"]').click();
+  await p.locator(".advanced select").first().waitFor();
+  await p.keyboard.press("Escape");
+  await p.keyboard.press("?");
+  await p.locator(".key-list").waitFor();
+  await p.keyboard.press("Escape");
+  console.log("PASS article menu, visible read/undo, filters and shortcuts");
+  await p.locator(".item").nth(1).click({ button: "right" });
+  p.once("dialog", (dialog) => void dialog.accept());
+  await p.getByRole("menuitem", { name: "离线保存" }).click();
+  await p.getByText("已保存到本机").waitFor();
+  const copy = await p.context().newPage();
+  await copy.goto(base + "/offline.html");
+  await copy.locator("details summary").click();
+  assert.match(await copy.locator("article").innerText(), /Reading test/);
+  await copy.locator("details button").click();
+  assert.equal(await copy.locator("details").count(), 0);
+  await copy.close();
+  const folder = p.locator(".folder-name").first(),
+    arrow = p.locator(".fold").first();
+  assert.equal(await arrow.getAttribute("aria-expanded"), "false");
+  await folder.locator("small").click();
+  await p
+    .locator(".timeline header strong")
+    .filter({ hasText: "未分组" })
+    .waitFor();
+  assert.equal(await arrow.getAttribute("aria-expanded"), "false");
+  await p.route("**/library/refresh", (route) =>
+    route.fulfill({ json: { remaining: 0, failed: 0 } }),
+  );
+  const request = p.waitForRequest((req) =>
+    req.url().endsWith("/library/refresh"),
+  );
+  await p.locator('.timeline [title="刷新分类"]').click();
+  assert.deepEqual((await request).postDataJSON(), {
+    start: true,
+    feedIds: ["123456789012345678"],
+  });
+  await p.unroute("**/library/refresh");
+  await folder.dblclick();
+  assert.equal(await arrow.getAttribute("aria-expanded"), "true");
+  await arrow.click();
+  assert.equal(await arrow.getAttribute("aria-expanded"), "false");
+  await p
+    .locator(".timeline header strong")
+    .filter({ hasText: "未分组" })
+    .waitFor();
+  await arrow.click();
+  await p.locator(".feed-link").first().waitFor();
+  await folder.click({ button: "right" });
+  await p.getByRole("menuitem", { name: "刷新分类" }).waitFor();
+  await p.keyboard.press("Escape");
+  await p.getByRole("button", { name: "全部文章" }).first().click();
+  assert.equal(await arrow.getAttribute("aria-expanded"), "true");
+  await p.locator(".feed-link").first().click({ button: "right" });
+  await p.getByRole("menuitem", { name: "编辑订阅" }).click();
+  await p.locator(".feed-rules").first().waitFor();
+  await p.keyboard.press("Escape");
+  console.log(
+    "PASS local text save, offline view, removal and feed rules menu",
+  );
+  const title = (n: number) =>
+    p.getByText("阅读测试文章 " + n, { exact: true }).first();
+  const shot = async (name: string) => {
+    if (process.env.SHOTS)
+      await p.screenshot({ path: process.env.SHOTS + "/" + name + ".png" });
+  };
+  await p.locator(".article .headline :is(svg,img)").first().waitFor();
+  await p.locator(".article .preview").waitFor();
+  assert.deepEqual(
+    await p
+      .locator("aside,.timeline")
+      .evaluateAll((els) => els.map((el) => el.clientWidth + 1)),
+    [255, 370],
+  );
+  assert.ok(
+    (await p
+      .locator(".item")
+      .evaluateAll(
+        (rows) =>
+          rows.filter((el) => el.getBoundingClientRect().bottom <= innerHeight)
+            .length,
+      )) >= 9,
+  );
+  assert.equal(
+    await p
+      .locator(".headline")
+      .first()
+      .evaluate((el) => getComputedStyle(el).fontSize),
+    "15px",
+  );
+  assert.equal(
+    await p
+      .locator(".excerpt")
+      .first()
+      .evaluate((el) => getComputedStyle(el).fontSize),
+    "14px",
+  );
+  await p.locator('[title="文章排序"]').click();
+  await p.getByRole("menuitem", { name: "最早优先" }).click();
+  await title(24).waitFor();
+  await p.locator('[title="文章排序"]').click();
+  await p.getByRole("menuitem", { name: "最新优先" }).click();
+  await title(0).waitFor();
+  await shot("list-article");
+  const picker = p.getByRole("button", { name: "切换视图" });
+  await picker.click();
+  await shot("picker");
+  await p.keyboard.press("Escape");
+  assert.equal(await picker.getAttribute("aria-expanded"), "false");
+  await picker.click();
+  await p.getByRole("button", { name: "紧凑", exact: true }).click();
+  await p.locator(".compact .item").first().waitFor();
+  assert.equal(
+    await p.locator(".compact .excerpt,.compact .preview").count(),
+    0,
+  );
+  await shot("list-compact");
+  await picker.click();
+  await p.getByRole("button", { name: "卡片", exact: true }).click();
+  await p.locator(".card .preview").waitFor();
+  await p.reload();
+  await p.locator(".card .preview").waitFor();
+  assert.equal(
+    await p.locator(".card .preview").evaluate((el) => el.clientHeight),
+    122,
+  );
+  await shot("list-card");
+  await picker.click();
+  await p.getByRole("button", { name: "文章", exact: true }).click();
+  await p.locator(".article .excerpt").first().waitFor();
+  assert.equal(
+    await db.prepare("SELECT sum(seen) AS n FROM items").first("n"),
+    0,
+  );
+  await p.evaluate(() => {
+    Object.defineProperty(window, "open", {
+      value: (url: string) => {
+        document.body.dataset.opened = url;
+        return null;
+      },
+      configurable: true,
+    });
+  });
+  await title(0).click({ modifiers: ["Control"] });
+  assert.equal(
+    await p.locator("body").getAttribute("data-opened"),
+    "https://example.org/test",
+  );
+  assert.equal(await p.locator(".reader").count(), 0);
+  await p.evaluate(() => delete document.body.dataset.opened);
+  await title(0).click({ button: "middle" });
+  assert.equal(
+    await p.locator("body").getAttribute("data-opened"),
+    "https://example.org/test",
+  );
+  assert.equal(await p.locator(".reader").count(), 0);
+  await p.evaluate(() => delete document.body.dataset.opened);
+  await title(0).dblclick();
+  assert.equal(
+    await p.locator("body").getAttribute("data-opened"),
+    "https://example.org/test",
+  );
+  await p.locator(".reader h1 a").waitFor();
+  await p.getByRole("button", { name: "全部文章" }).first().click();
+  assert.equal(
+    await p.locator(".reader h1 a").getAttribute("href"),
+    "https://example.org/test",
+  );
+  console.log(
+    "PASS modifier, middle and double click original; reselect current list",
+  );
+
+  await p.locator(".body img").evaluate((img) => {
+    const other = img.cloneNode(true) as HTMLImageElement;
+    other.alt = "second";
+    img.parentNode!.appendChild(other);
+  });
+  await p.locator(".body img").first().click();
+  await p.locator(".image-preview[open] img").waitFor();
+  await p.keyboard.press("ArrowRight");
+  assert.equal(
+    await p.locator(".image-preview[open] img").getAttribute("alt"),
+    "second",
+  );
+  await p.keyboard.press("ArrowLeft");
+  await p.keyboard.press("Escape");
+  await p.locator(".image-preview[open]").waitFor({ state: "detached" });
+  await p.locator(".article-source").click();
+  await p.locator(".feed-link.on").waitFor();
+  await p.getByRole("button", { name: "全部文章" }).first().click();
+  await p.locator(".item.selected").waitFor();
+  await title(2).click();
+  await p.locator(".body").waitFor();
+  await shot("article");
+  const aa = p.getByRole("button", { name: "阅读排版" });
+  const menu = p.locator(".typography");
+  const size = () =>
+    p.locator(".body").evaluate((el) => getComputedStyle(el).fontSize);
+  assert.equal(await size(), "16px");
+  assert.equal(
+    await p
+      .locator("article>h1")
+      .evaluate((el) => getComputedStyle(el).fontSize),
+    "26px",
+  );
+  await aa.click();
+  await shot("typography");
+  await menu.getByLabel("增大字号").click();
+  await menu.getByText("紧凑", { exact: true }).click();
+  await menu.getByText("宋体").click();
+  const saved = () =>
+    p.waitForResponse(
+      (r) =>
+        r.url().endsWith("/settings/appearance") &&
+        r.request().method() === "PATCH" &&
+        r.request().postDataJSON().readerWidth &&
+        r.ok(),
+    );
+  await Promise.all([saved(), menu.getByText("窄", { exact: true }).click()]);
+  assert.equal(await size(), "17px");
+  await p.waitForFunction(
+    () => document.querySelector("article")!.offsetWidth === 650,
+  );
+  await p.reload();
+  await title(2).click();
+  assert.equal(await size(), "17px");
+  await aa.click();
+  assert.equal(
+    await menu
+      .locator("[aria-pressed=true]")
+      .allTextContents()
+      .then((v) => v.join(",")),
+    "宋体,紧凑,窄",
+  );
+  await Promise.all([saved(), menu.getByText("恢复默认").click()]);
+  await p.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector(".body")!).fontSize === "16px",
+  );
+  await p.keyboard.press("Escape");
+  assert.equal(await size(), "16px");
+  console.log("PASS image preview, typography, sync and reset");
+  await p.locator('[title="收藏文章"]').click();
+  await p.locator('[title="取消收藏"]').waitFor();
+  await p.route("**/library/progress/*", (r) =>
+    r.request().method() === "PUT" ? r.abort() : r.fallback(),
+  );
+  await p.locator(".reader .scroll").evaluate((el) => (el.scrollTop = 1200));
+  await p.waitForTimeout(800);
+  await p.waitForFunction(() =>
+    Object.keys(localStorage).some((k) => k.startsWith("leaflow.pending.")),
+  );
+  await p.unroute("**/library/progress/*");
+  await p.evaluate(() => window.dispatchEvent(new Event("online")));
+  await p.waitForFunction(
+    () =>
+      !Object.keys(localStorage).some((k) => k.startsWith("leaflow.pending.")),
+  );
+  console.log("PASS progress survives network failure and reconnect");
+  await shot("desktop");
+  await p.getByText("收藏", { exact: true }).click();
+  await title(2).click();
+  await p.waitForFunction(
+    () => document.querySelector(".reader .scroll")!.scrollTop > 1000,
+  );
+  await p.getByRole("button", { name: "阅读历史" }).click();
+  await title(2).waitFor();
+  await p.keyboard.press("/");
+  await p.locator(".search input").fill("进度测试");
+  await p.keyboard.press("Enter");
+  await p.getByText("搜索 · 进度测试").waitFor();
+  await title(2).click();
+  await p.getByText("设置", { exact: true }).click();
+  await p.locator("select[name=oldest]").waitFor();
+  await shot("settings");
+  await p.getByRole("button", { name: "AI 模型" }).click();
+  await p.getByLabel("服务商").selectOption("custom");
+  await p.getByLabel("接口地址").fill("https://example.org/v1");
+  await p.getByLabel("模型名称").fill("test-model");
+  await p.getByLabel("API Key").fill("mock-provider-token");
+  await p.getByRole("button", { name: "测试并保存" }).click();
+  await p.getByText("连接成功，已启用自定义模型").waitFor();
+  assert.equal(await p.getByLabel("API Key").inputValue(), "");
+  assert.ok(
+    !(await p.evaluate(() =>
+      JSON.stringify(localStorage).includes("mock-provider-token"),
+    )),
+  );
+  await p.reload();
+  await p.getByText("设置", { exact: true }).click();
+  await p.getByRole("button", { name: "AI 模型" }).click();
+  await p.getByLabel("模型名称").waitFor();
+  assert.equal(await p.getByLabel("模型名称").inputValue(), "test-model");
+  p.once("dialog", (d) => d.accept());
+  await p.getByRole("button", { name: "删除密钥" }).click();
+  await p
+    .getByRole("button", { name: "删除密钥" })
+    .waitFor({ state: "detached" });
+  assert.equal(await p.getByLabel("服务商").inputValue(), "cf");
+  console.log("PASS private provider setup, persistence and removal");
+  await p.getByRole("button", { name: "订阅管理" }).click();
+  await p.getByText("仅看异常", { exact: false }).waitFor();
+  await p.locator(".hub summary").click();
+  await p.getByLabel("RSSHub", { exact: true }).waitFor();
+  await p.getByRole("button", { name: "阅读偏好" }).click();
+  await p.locator('select[name="interfaceSize"]').selectOption("large");
+  await p.locator('select[name="oldest"]').selectOption("1");
+  await p.getByText("保存并同步").click();
+  await p.locator("dialog[open]").waitFor({ state: "detached" });
+  await p.reload();
+  await title(24).waitFor();
+  assert.equal(
+    await p
+      .locator(".headline")
+      .first()
+      .evaluate((el) => getComputedStyle(el).fontSize),
+    "16px",
+  );
+  console.log(
+    "PASS independent folder navigation, scoped menu, timeline sort and interface sizing",
+  );
+  const timeline = p.locator(".timeline .scroll");
+  const scroll = (top: number) =>
+    timeline.evaluate((el, y) => {
+      el.scrollTop = y;
+    }, top);
+  const height = await p
+    .locator(".item")
+    .first()
+    .evaluate((el: HTMLElement) => el.offsetHeight);
+  await scroll(height * 2);
+  await p.waitForTimeout(1300);
+  await scroll(0);
+  await p.waitForTimeout(100);
+  await scroll(height - 1);
+  await p.waitForTimeout(250);
+  assert.equal(
+    await db
+      .prepare("select seen from items where title='阅读测试文章 24'")
+      .first("seen"),
+    0,
+  );
+  await scroll(height * 4 + 12);
+  await p.waitForTimeout(700);
+  assert.equal(
+    await db
+      .prepare("select seen from items where title='阅读测试文章 24'")
+      .first("seen"),
+    1,
+  );
+  // A fast scroll crosses four rows. The fifth is still partly visible.
+  for (const n of [23, 22, 21, 20]) {
+    assert.equal(
+      await db
+        .prepare("select seen from items where title=?")
+        .bind("阅读测试文章 " + n)
+        .first("seen"),
+      Number(n !== 20),
+    );
+  }
+  await scroll(0);
+  await p.waitForTimeout(200);
+  assert.equal(
+    await db
+      .prepare("select seen from items where title='阅读测试文章 20'")
+      .first("seen"),
+    0,
+  );
+  console.log("PASS startup guard, partial row, multiple rows, reverse scroll");
+  await db.exec(
+    "UPDATE items SET inserted='2099-01-01T00:00:00.000Z',seen=1 WHERE title='阅读测试文章 20'",
+  );
+  await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await p.locator(".updates").waitFor();
+  assert.equal(await timeline.evaluate((el) => el.scrollTop), 0);
+  assert.equal(
+    await p
+      .locator(".item")
+      .filter({ hasText: "阅读测试文章 20" })
+      .locator("b")
+      .count(),
+    0,
+  );
+  console.log(
+    "PASS incremental state sync and non-disruptive new article prompt",
+  );
+  await scroll(height * 3);
+  await p.waitForTimeout(250);
+  await p.getByRole("button", { name: "阅读历史" }).click();
+  await p
+    .locator(".timeline header strong")
+    .filter({ hasText: "阅读历史" })
+    .waitFor();
+  await p.getByRole("button", { name: "全部文章" }).first().click();
+  await p.waitForFunction(
+    () => document.querySelector(".timeline .scroll")!.scrollTop > 100,
+  );
+  console.log("PASS timeline scroll position restored");
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.locator(".timeline .scroll").evaluate((el) => (el.scrollTop = 0));
+  const touchRow = p.locator(".item").first();
+  await touchRow.dispatchEvent("touchstart", {
+    touches: [{ identifier: 1, clientX: 120, clientY: 130 }],
+  });
+  await p.getByRole("menuitem", { name: "复制标题" }).waitFor();
+  await touchRow.dispatchEvent("touchend", {
+    changedTouches: [{ identifier: 1, clientX: 120, clientY: 130 }],
+  });
+  await p.keyboard.press("Escape");
+  const swipeResult = p.waitForResponse(
+    (r) => r.url().endsWith("/collections") && r.ok(),
+  );
+  await touchRow.dispatchEvent("touchstart", {
+    touches: [{ identifier: 2, clientX: 240, clientY: 130 }],
+  });
+  await touchRow.dispatchEvent("touchend", {
+    changedTouches: [{ identifier: 2, clientX: 60, clientY: 130 }],
+  });
+  await swipeResult;
+  await p.waitForTimeout(500);
+  console.log("PASS mobile long press and bookmark swipe");
+  await picker.click();
+  await shot("mobile-picker");
+  await p.locator(".timeline header strong").click();
+  assert.equal(await picker.getAttribute("aria-expanded"), "false");
+  await title(24).click();
+  await p.locator(".body").waitFor();
+  await shot("mobile");
+  await aa.click();
+  await shot("mobile-type");
+  await p.keyboard.press("Escape");
+  await p.locator(".reader").waitFor();
+  await p.getByText("返回", { exact: true }).click();
+  await p.locator('[aria-label="菜单"]').click();
+  await p.locator(".brand").getByRole("button", { name: "添加订阅" }).click();
+  await p.locator("dialog input").first().waitFor();
+  assert.equal(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+    390,
+  );
+  console.log(
+    "PASS timeline, favorites, progress, history, search, settings, scroll marking, mobile",
+  );
+} finally {
+  await browser.close();
+  await mf.dispose();
+}

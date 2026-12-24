@@ -1,0 +1,15 @@
+.dev.vars*
+.wrangler/
+node_modules/
+.web/
+.ui-test/
+wrangler.web.json
+
+.env*
+evidence/
+*.log
+
+*.opml
+*.db
+*.sqlite
+Folo-*.json

@@ -1,0 +1,1 @@
+CREATE TABLE ai_provider (id INTEGER PRIMARY KEY CHECK(id=1), endpoint TEXT NOT NULL, model TEXT NOT NULL, ciphertext TEXT NOT NULL, iv TEXT NOT NULL, enabled INTEGER NOT NULL CHECK(enabled IN (0,1)));

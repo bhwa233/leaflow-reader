@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>登录 · Leaflow</title
+  ><meta name="theme-color" content="#121212" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <script defer src="/register.js"></script>
+  <link rel="icon" href="/assets/tide.png" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --surface: light-dark(#fff, #181818);
+      --ink: light-dark(#171717, #fafafa);
+      --line: light-dark(#ddd, #393939);
+    }
+    img {
+      filter: grayscale(1);
+    }
+    body {
+      margin: 0;
+      background: light-dark(#f8f8f8, #121212);
+      display: grid;
+      place-items: center;
+      min-height: 100svh;
+      font: 14px system-ui;
+      color: var(--ink);
+    }
+    form {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 38px clamp(22px, 4vw, 44px);
+      box-shadow: 0 12px 44px #00000014;
+      border-radius: 15px;
+      width: min(70vw, 310px);
+      text-align: center;
+    }
+    h1 {
+      font: 600 26px serif;
+      margin: 10px 0 3px;
+    }
+    p {
+      margin: 0 0 28px;
+      color: light-dark(#656565, #aaa);
+    }
+    label {
+      display: block;
+      text-align: left;
+      margin-top: 18px;
+    }
+    input,
+    button {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      font: inherit;
+      border: 1px solid var(--line);
+      padding: 13px;
+      border-radius: 7px;
+      margin-top: 7px;
+      outline-color: var(--ink);
+    }
+    button {
+      cursor: pointer;
+      background: var(--ink);
+      color: var(--surface);
+      margin-top: 24px;
+      border: none;
+      font-weight: bold;
+    }
+    output {
+      color: var(--ink);
+      font-weight: 600;
+    }
+  </style>
+  <form>
+    <img width="56" src="/assets/tide.png" alt="" />
+    <h1>Leaflow</h1>
+    <p id="intro">个人阅读器</p>
+    <label
+      ><span id="username">邮箱</span
+      ><input name="email" type="email" required autocomplete="username"
+    /></label>
+    <label
+      ><span id="password-label">密码</span
+      ><input
+        name="password"
+        type="password"
+        required
+        autocomplete="current-password"
+    /></label>
+    <button>登录</button><output role="alert"></output>
+    <button
+      type="button"
+      id="language"
+      style="background: none; color: inherit; padding: 4px; font-size: 13px"
+    ></button>
+  </form>
+  <script src="/login.js"></script>
+</html>

@@ -1,0 +1,32 @@
+{
+  "name": "leaflow",
+  "main": "worker.ts",
+  "tsconfig": "tsconfig.json",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "compatibility_date": "2026-05-01",
+  "vars": {
+    "WEB_ORIGIN": "http://localhost:2234",
+    "ADMIN_EMAIL": "reader@example.org",
+    "AI_MODEL": "@cf/google/gemma-4-26b-a4b-it"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "leaflow",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  "ai": {
+    "binding": "AI"
+  }
+}
