@@ -25,6 +25,14 @@ const fixture = http.createServer((r, res) => {
     return res.end();
   }
   if (r.url === "/too-big") return res.end("x".repeat(1500001));
+  // Some feed providers (e.g. V2EX) challenge unidentified clients.
+  if (
+    (r.url === "/atom" || r.url === "/demo.xml") &&
+    !r.headers["user-agent"]?.startsWith("Leaflow/")
+  ) {
+    res.writeHead(403, { "cf-mitigated": "challenge" });
+    return res.end();
+  }
   if (r.url === "/atom")
     return res.end(
       '<feed xmlns="http://www.w3.org/2005/Atom"><title>Atom</title><entry><id>same</id><title>Two</title><link href="/two"/><link rel="enclosure" type="audio/mpeg" href="/track.mp3"/><updated>2025-02-03T00:00:00Z</updated></entry><entry><id>other</id><title>Three</title><updated>2025-02-03T00:00:00Z</updated></entry></feed>',
@@ -151,6 +159,10 @@ try {
     await call("/subscriptions", "POST", { url }, 400);
   console.log("PASS auth, invalid origins, URL and size limits");
   const url = "https://example.org/demo.xml";
+  const direct = await call("/library/discover", "POST", {
+    url: "https://example.org/atom",
+  });
+  assert.equal(direct.title, "Atom");
   const { feed } = await follow(url);
   assert.equal((await follow(url)).feed.id, feed.id);
   const atom = (await follow("rsshub://atom")).feed;

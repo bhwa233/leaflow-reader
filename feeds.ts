@@ -174,10 +174,15 @@ export async function fetchFeed(
 export async function load(
   url: string,
   env: Bindings,
-  headers: Headers,
+  initialHeaders: Headers,
   conditional = false,
 ) {
   let target = source(url, env);
+  const headers = new Headers(initialHeaders);
+  headers.set(
+    "User-Agent",
+    "Leaflow/1.0 (+https://github.com/bhwa233/leaflow-reader)",
+  );
   const signal = AbortSignal.timeout(12000);
   for (let hop = 0; hop <= 3; hop++) {
     const r = await fetch(target, { headers, redirect: "manual", signal });
