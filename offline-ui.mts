@@ -104,6 +104,14 @@ try {
     data: { email: "reader@example.org", password: "local-test-only-123" },
   });
   assert(auth.ok());
+  await p.addInitScript(() => {
+    const extra = document.createElement("script");
+    extra.type = "application/json";
+    extra.src = "/cdn-cgi/extra.js";
+    document.addEventListener("DOMContentLoaded", () =>
+      document.head.appendChild(extra),
+    );
+  });
   await p.goto(base);
   await p.locator(".item").first().waitFor();
   await p.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -112,6 +120,11 @@ try {
     await p.getByRole("button", { name: "离线与缓存" }).click();
   };
   await p.waitForFunction(() => !!localStorage.getItem("leaflow.offline"));
+  assert(
+    !(await p.evaluate(async () =>
+      (await (await caches.match("/"))!.text()).includes("cdn-cgi"),
+    )),
+  );
   await open();
   await p.getByText("已缓存正文 · 1").waitFor();
   assert(await p.getByRole("switch").first().isChecked());
