@@ -47,6 +47,26 @@ try {
   assert.equal(row.id, "2");
   assert.deepEqual(Object.keys(row.data), ["title", "content"]);
   assert.equal(calls, 3);
+  await db
+    .prepare("UPDATE items SET content=? WHERE id='2'")
+    .bind("<p>One <b>sentence</b>.</p><p>Two.</p>")
+    .run();
+  const paired = await app.request(
+    "/ai/reader",
+    { method: "POST", body: JSON.stringify({ id: "2" }) },
+    env,
+  );
+  const output = (await paired.text())
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l));
+  assert.equal(output[0].field, "title");
+  assert.deepEqual(
+    output.slice(1, -1).map((part) => part.source),
+    ["One sentence.", "Two."],
+  );
+  assert(output.at(-1).done);
+  console.log("PASS paragraph alignment when a provider merges paragraphs");
   const long = "Cloudflare provides services. ".repeat(250);
   await db.prepare("UPDATE items SET content=? WHERE id='2'").bind(long).run();
   const stream = async () => {

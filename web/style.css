@@ -1297,3 +1297,29 @@ dialog:has(.offline-panel) .panel {
   color: var(--muted);
   font-weight: 400;
 }
+.translation-modes {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--fog);
+  border-radius: 8px;
+}
+.tools .translation-modes button {
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 9px;
+  color: var(--muted);
+}
+.translation-modes button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--selected);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.translated-line {
+  display: block;
+  white-space: pre-wrap;
+  color: var(--ink);
+  margin-block: 0.25em 0.8em;
+}
+.reading-page h1 .translated-line {
+  margin-bottom: 0;
+}

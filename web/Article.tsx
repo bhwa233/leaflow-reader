@@ -6,6 +6,7 @@ import {
   needNetwork,
   type Part,
 } from "./offlineCache";
+import { insertTranslations } from "./inlineTranslation";
 import { highlight, Media, saveOffline, tr } from "./ReaderTools";
 import type { Rules } from "../contracts";
 import { t } from "./i18n";
@@ -36,7 +37,17 @@ import {
 import { Typography } from "./Typography";
 import { useProgress } from "./progress";
 import { articleQuery } from "./sync";
-function Clean({ html, term = "" }: { html: string; term?: string }) {
+function Clean({
+  html,
+  term = "",
+  translations,
+  bilingual,
+}: {
+  html: string;
+  term?: string;
+  translations?: Part[];
+  bilingual?: boolean;
+}) {
   const preview = useRef<HTMLDialogElement>(null);
   const [image, setImage] = useState<{ src: string; alt: string }>();
   const gallery = useRef<{ src: string; alt: string }[]>([]);
@@ -93,6 +104,8 @@ function Clean({ html, term = "" }: { html: string; term?: string }) {
       i.loading = "lazy";
       i.referrerPolicy = "no-referrer";
     }
+    if (translations?.length)
+      insertTranslations(fragment, translations, !!bilingual);
     const el = document.createElement("div");
     if (term) {
       const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
@@ -121,7 +134,7 @@ function Clean({ html, term = "" }: { html: string; term?: string }) {
     }
     el.append(fragment);
     return el.innerHTML;
-  }, [html, term]);
+  }, [html, term, translations, bilingual]);
   return (
     <>
       <div
@@ -209,28 +222,27 @@ function Clean({ html, term = "" }: { html: string; term?: string }) {
     </>
   );
 }
-function AI({
-  id,
-  full,
-  language,
-  summary,
-  close,
-}: {
-  id: string;
-  full: boolean;
-  language: string;
-  summary: boolean;
-  close: () => void;
-}) {
-  const [parts, set] = useState<{ text: string; source?: string }[]>([]),
-    [status, note] = useState(t("生成中…"));
+function useReaderAI(
+  id: string,
+  full: boolean,
+  language: string,
+  mode: string,
+) {
+  const summary = mode === "summary";
+  const [parts, set] = useState<Part[]>([]);
+  const [status, note] = useState("");
   useEffect(() => {
+    set([]);
+    note("");
+    if (!mode) return;
+    note(t("生成中…"));
     const ac = new AbortController();
     async function read() {
       const key = JSON.stringify([language, summary, full]);
       const parts: Part[] = [];
       if (!navigator.onLine) {
         const saved = await cachedAI(id, key);
+        if (ac.signal.aborted) return;
         if (!saved) throw needNetwork();
         set(saved);
         note("");
@@ -246,6 +258,7 @@ function AI({
       let buf = "";
       while (true) {
         const { value, done } = await reader.read();
+        if (ac.signal.aborted) return;
         if (done) throw Error(t("生成中断，请重试"));
         const lines = (buf + value).split("\n");
         buf = lines.pop()!;
@@ -269,30 +282,8 @@ function AI({
       if (!ac.signal.aborted) note(message(e));
     });
     return () => ac.abort();
-  }, [id, full, language, summary]);
-  return (
-    <section className="ai">
-      <div className="flex items-center gap-2">
-        <Sparkles />
-        <strong>{summary ? t("AI 摘要") : t("AI 翻译")}</strong>
-        <button aria-label={t("关闭")} className="ml-auto" onClick={close}>
-          <X />
-        </button>
-      </div>
-      {parts.map((part, i) => (
-        <div key={i}>
-          <p>{part.text}</p>
-          {part.source && (
-            <details>
-              <summary>{t("对照原文")}</summary>
-              {part.source}
-            </details>
-          )}
-        </div>
-      ))}
-      {status}
-    </section>
-  );
+  }, [id, full, language, summary, mode]);
+  return { parts, status };
 }
 export function Article({
   restored,
@@ -362,6 +353,43 @@ export function Article({
   });
   useProgress(scroll, id, !!r, fail);
   const a = r?.entries;
+  const translating = ai === "translate";
+  const [bilingual, changeMode] = useState(
+    () => localStorage.getItem("leaflow.translationMode") !== "translated",
+  );
+  const { parts, status } = useReaderAI(
+    id,
+    full,
+    p.actionLanguage,
+    a ? ai : "",
+  );
+  const title = translating
+    ? parts
+        .filter(
+          (part) =>
+            part.field === "title" ||
+            (!part.field && part === parts[0] && part.source === a?.title),
+        )
+        .map((part) => part.text)
+        .join(" ")
+    : "";
+  const translations = useMemo(
+    () =>
+      translating
+        ? parts.filter(
+            (part, i) =>
+              part.field !== "title" &&
+              (part.field || i !== 0 || part.source !== a?.title),
+          )
+        : undefined,
+    [translating, parts, a?.title],
+  );
+  const heading = (
+    <>
+      {(!title || bilingual) && highlight(a?.title || "", term)}
+      {title && <span className="translated-line">{title}</span>}
+    </>
+  );
   async function star() {
     await api(
       "/collections",
@@ -420,10 +448,10 @@ export function Article({
               <h1>
                 {!demo && safe(a.url) ? (
                   <a href={safe(a.url)} target="_blank" rel="noreferrer">
-                    {highlight(a.title || "", term)}
+                    {heading}
                   </a>
                 ) : (
-                  highlight(a.title || "", term)
+                  heading
                 )}
               </h1>
               <Media row={r} />
@@ -466,6 +494,31 @@ export function Article({
                     <Languages />
                     {t("翻译")}
                   </button>
+                  {translating && (
+                    <div
+                      role="group"
+                      className="translation-modes"
+                      aria-label={tr("翻译显示方式", "Translation view")}
+                    >
+                      {[false, true].map((both) => (
+                        <button
+                          key={String(both)}
+                          aria-pressed={both === bilingual}
+                          onClick={() => {
+                            changeMode(both);
+                            localStorage.setItem(
+                              "leaflow.translationMode",
+                              both ? "bilingual" : "translated",
+                            );
+                          }}
+                        >
+                          {both
+                            ? tr("双语对照", "Bilingual")
+                            : tr("仅译文", "Translation only")}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <button
                     data-key="f"
                     className={full ? "on" : ""}
@@ -476,16 +529,26 @@ export function Article({
                   </button>
                 </div>
               )}{" "}
-              {ai && (
-                <AI
-                  key={ai + full + p.actionLanguage}
-                  id={id}
-                  summary={ai === "summary"}
-                  full={full}
-                  language={p.actionLanguage}
-                  close={() => set("")}
-                />
+              {ai === "summary" && (
+                <section className="ai">
+                  <div className="flex items-center gap-2">
+                    <Sparkles />
+                    <strong>{t("AI 摘要")}</strong>
+                    <button
+                      aria-label={t("关闭")}
+                      className="ml-auto"
+                      onClick={() => set("")}
+                    >
+                      <X />
+                    </button>
+                  </div>
+                  {parts.map((part, i) => (
+                    <p key={i}>{part.text}</p>
+                  ))}
+                  {status}
+                </section>
               )}
+              {translating && status && <small role="status">{status}</small>}
               <div
                 style={{
                   fontSize: p.contentFontSize,
@@ -499,15 +562,31 @@ export function Article({
                   <>
                     {" "}
                     {t("提取失败，请打开原文")}
-                    <Clean term={term} html={a.content || ""} />
+                    <Clean
+                      translations={translations}
+                      bilingual={bilingual}
+                      term={term}
+                      html={a.content || ""}
+                    />
                   </>
                 ) : (full ? body.data : a.content) ? (
                   <Clean
+                    translations={translations}
+                    bilingual={bilingual}
                     term={term}
                     html={(full ? body.data : a.content) ?? ""}
                   />
                 ) : (
-                  a.description || t("暂无正文，请打开原文。")
+                  <div className="body">
+                    {translations?.length
+                      ? translations.map((part, i) => (
+                          <p key={i}>
+                            {bilingual && part.source}
+                            <span className="translated-line">{part.text}</span>
+                          </p>
+                        ))
+                      : a.description || t("暂无正文，请打开原文。")}
+                  </div>
                 )}
               </div>
             </>

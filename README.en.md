@@ -52,6 +52,8 @@ Vite builds the React app from `web`. The build generates `.web` and `wrangler.w
 2. Set a unique `BETTER_AUTH_SECRET` in Cloudflare. After the first deployment and migrations, create a local, owner-only `.wrangler/private/initial.json` with JSON fields `LOGIN_EMAIL` and `ADMIN_PASSWORD`. Verify the target database, run `node seed.mts --remote`, then delete the file. Skip this for existing installations.
 3. Give each Worker its own Workers Builds trigger linked to the same GitHub main branch. Both run `npm run build:web` in Cloudflare and deploy automatically on push. Skip the demo trigger for a private-only installation.
 
+Optionally set the encrypted Workers Builds variable `LEAFLOW_DEPLOY_TARGET` on the personal Worker to keep deployment targets outside Git. Supply a JSON object with `worker`, `database`, `databaseId` and an array of hostnames named `domains`. The first domain is primary. Optional `legacy` must be a secondary domain. When unset, the build uses `wrangler.jsonc`. Leave it unset for the demo.
+
 | Build target | Cloudflare deploy command |
 | --- | --- |
 | Personal | `npx wrangler d1 migrations apply DB --remote -c wrangler.web.json && npx wrangler deploy -c wrangler.web.json` |
@@ -61,6 +63,7 @@ The separate `leaflow-demo` Worker uses workers.dev and only a static assets bin
 
 ## Using Leaflow
 
+- Select **Translate** to see each translation below the original paragraph. Choose **Translation only** to hide the original or select **Translate** again to return to the source. Switching views reuses the translation and remembers your choice in this browser.
 - Select a folder to see its articles. Use the arrow to expand it. Press / to search and J or K to navigate. Read flags and reading history are separate.
 - Folders start collapsed. Select the name or count to browse a folder. Use the arrow or double-click the name to toggle expansion. Right-click or long-press for folder actions. Double-click, middle-click or Ctrl / Cmd-click an article to open the original. Adjust interface size independently in reading preferences. The current browser tab remembers list positions and last opened articles.
 - Right-click or long-press an article or feed for actions. Swipe right to toggle read status or left to toggle a bookmark. Click the keyboard icon next to Settings at the bottom of the sidebar or press `?` to see all shortcuts. Press `N` / `P` for the next or previous unread article and `]` for the next feed with unread items.

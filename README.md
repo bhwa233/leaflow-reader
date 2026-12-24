@@ -52,6 +52,8 @@ Vite 编译 web 目录。构建同时生成 .web 静态资源和 wrangler.web.js
 2. 在 Cloudflare 设置独立的 `BETTER_AUTH_SECRET`。首次部署并完成迁移后，在本地创建仅本人可读的 `.wrangler/private/initial.json`，填写 `LOGIN_EMAIL` 和 `ADMIN_PASSWORD` 两个 JSON 字段。确认目标数据库后运行 `node seed.mts --remote`，成功后删除该文件。已有实例无需再次初始化。
 3. 个人版和演示站各自关联同一个 GitHub 仓库的 main 分支，使用独立的 Workers Builds 触发器。两者都在 Cloudflare 使用 `npm run build:web` 构建，推送到 main 后自动发布。仅部署个人版时无需创建演示站。
 
+可选配置：如需在公开仓库外管理部署目标，可以在个人版 Workers Builds 的加密构建变量中设置 `LEAFLOW_DEPLOY_TARGET`。值为 JSON 对象，包含 `worker`、`database`、`databaseId` 和域名数组 `domains`。首个域名为主站，可选的 `legacy` 必须是数组中的其他域名。未设置时沿用 `wrangler.jsonc`。请勿在演示版配置此变量。
+
 | 构建任务 | Cloudflare 部署命令 |
 | --- | --- |
 | 个人版 | `npx wrangler d1 migrations apply DB --remote -c wrangler.web.json && npx wrangler deploy -c wrangler.web.json` |
@@ -61,6 +63,7 @@ Vite 编译 web 目录。构建同时生成 .web 静态资源和 wrangler.web.js
 
 ## 使用
 
+- 点击正文工具栏的「翻译」默认逐段显示双语对照。选择「仅译文」可隐藏原文，再点「翻译」恢复原文。切换显示方式复用当前译文，浏览器会记住选择。
 - 点击分组名查看组内文章，点击箭头展开订阅。按 / 搜索，J 和 K 切换文章。标为已读与浏览历史独立。
 - 默认收起分类。单击分类名、空白或数字查看该分类，点击箭头或桌面双击分类名切换展开状态。右键或手机长按分类可刷新该组、重命名、添加订阅或取消分组。双击文章、中键或按住 Ctrl / ⌘ 点击打开原文。界面字号在「设置 → 阅读偏好」中独立调整。当前标签页按列表记忆滚动位置和最近打开的文章。
 - 右键单击文章或订阅，手机上长按。右滑文章切换已读，左滑切换收藏。点击侧栏底部「设置」旁的键盘图标，或按 `?` 查看快捷键。按 `N` / `P` 跳到下一篇或上一篇未读文章，按 `]` 切换到下一个有未读文章的订阅。

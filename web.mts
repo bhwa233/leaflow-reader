@@ -1,3 +1,4 @@
+import { deploymentOverrides } from "./deployment.mts";
 import { scripts } from "./browser-assets.mts";
 import { build } from "vite";
 import {
@@ -47,6 +48,12 @@ type WebConfig = {
 };
 const config: WebConfig = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
 delete config.vars.WEB_ORIGIN;
+const overrides = deploymentOverrides(process.env.LEAFLOW_DEPLOY_TARGET);
+if (overrides) {
+  const { redirect, ...bindings } = overrides;
+  Object.assign(config, bindings);
+  Object.assign(config.vars, redirect);
+}
 config.assets = {
   binding: "ASSETS",
   directory: ".web",

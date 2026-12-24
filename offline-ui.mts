@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const upstream = "http://127.0.0.1:8787";
+let translations = 0;
 const server = createServer(async (req, res) => {
   const path = new URL(req.url!, upstream).pathname;
   const file =
@@ -33,6 +34,30 @@ const server = createServer(async (req, res) => {
   }
   if (path === "/ai/reader") {
     res.setHeader("Content-Type", "application/x-ndjson");
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    if (!JSON.parse(body).summary) {
+      translations++;
+      res.end(
+        [
+          { field: "title", source: "测试离线", text: "离线阅读指南" },
+          {
+            field: "content",
+            source: "An article can be read offline.",
+            text: "断网后也能阅读文章。",
+          },
+          {
+            field: "content",
+            source: "Bookmarks sync when you reconnect.",
+            text: "重新联网后，收藏会自动同步。",
+          },
+          { done: true },
+        ]
+          .map((v) => JSON.stringify(v))
+          .join("\n") + "\n",
+      );
+      return;
+    }
     res.end(
       JSON.stringify({ text: "本机测试摘要" }) +
         "\n" +
@@ -95,7 +120,7 @@ try {
     )
     .bind(
       id,
-      '<img src="https://example.org/offline.png">' +
+      '<p>An <strong>article</strong> can be read offline.</p><p>Bookmarks sync when you reconnect.</p><img src="https://example.org/offline.png">' +
         "<p>离线正文测试</p>".repeat(150),
       stamp,
       stamp,
@@ -159,6 +184,32 @@ try {
     await p.screenshot({ path: process.env.SHOTS + "/offline-settings.png" });
   await p.keyboard.press("Escape");
   await p.locator(".item").first().click();
+  const translate = p.locator('[data-key="t"]');
+  await translate.click();
+  const first = p.locator(".body p").first();
+  await first.locator(".translated-line").waitFor();
+  assert.equal(
+    await first.textContent(),
+    "An article can be read offline.断网后也能阅读文章。",
+  );
+  assert.equal(
+    await p.locator(".body p").nth(1).textContent(),
+    "Bookmarks sync when you reconnect.重新联网后，收藏会自动同步。",
+  );
+  assert.equal(await p.locator(".ai").count(), 0);
+  if (process.env.SHOTS)
+    await p.screenshot({ path: process.env.SHOTS + "/bilingual.png" });
+  await p.getByRole("button", { name: "仅译文" }).click();
+  assert.equal(await first.textContent(), "断网后也能阅读文章。");
+  assert.equal(
+    await p.locator(".reading-page h1").textContent(),
+    "离线阅读指南",
+  );
+  assert.equal(await p.locator(".body img").count(), 1);
+  await p.getByRole("button", { name: "双语对照" }).click();
+  assert.equal(translations, 1);
+  await translate.click();
+  assert.equal(await first.textContent(), "An article can be read offline.");
   await p.getByText("AI 摘要", { exact: true }).first().click();
   await p.locator(".ai p").waitFor();
   await p.waitForTimeout(450);
@@ -175,6 +226,13 @@ try {
   assert.match(await p.locator(".body").innerText(), /离线正文测试/);
   await p.getByText("AI 摘要", { exact: true }).first().click();
   await p.locator(".ai p").filter({ hasText: "本机测试摘要" }).waitFor();
+  await translate.click();
+  await first.locator(".translated-line").waitFor();
+  assert.equal(translations, 1);
+  await translate.click();
+  console.log(
+    "PASS translation display modes, source formatting and offline reuse",
+  );
   await p.locator(".body img[data-loaded]").waitFor();
   await p.locator(".aa").click();
   await p.getByRole("button", { name: "增大字号" }).click();

@@ -55,7 +55,11 @@ type Body = {
   full?: string;
   ai?: Record<string, Part[]>;
 };
-export type Part = { text: string; source?: string };
+export type Part = {
+  text: string;
+  source?: string;
+  field?: import("../models").Field;
+};
 type Setting = {
   key: string;
   tab: string;

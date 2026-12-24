@@ -17,6 +17,8 @@ export interface Bindings {
   ADMIN_EMAIL?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
+  LEGACY_HOST?: string;
+  PRIMARY_HOST?: string;
   WEB_ORIGIN?: string;
   RSSHUB_BASE?: string;
   FEED_HOSTS?: string;

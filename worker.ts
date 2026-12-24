@@ -51,6 +51,16 @@ app.onError((e, c) => {
     return c.json({ code: 400, message: "Invalid data" }, 400);
   return c.json({ code: 500, message: "Request failed" }, 500);
 });
+// Preserve old bookmarks without forwarding credentials or writes.
+app.use("*", async (c, next) => {
+  const url = new URL(c.req.url);
+  if (!c.env.PRIMARY_HOST || url.hostname !== c.env.LEGACY_HOST) return next();
+  if (!["GET", "HEAD"].includes(c.req.method)) return c.notFound();
+  url.hostname = c.env.PRIMARY_HOST;
+  url.port = "";
+  url.protocol = "https:";
+  return c.redirect(url.href, 302);
+});
 configure(app, mcp);
 access(app);
 contentRoutes(app);

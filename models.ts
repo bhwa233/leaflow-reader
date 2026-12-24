@@ -113,6 +113,7 @@ export type ReaderEvent =
       index: number;
       total: number;
       source?: string;
+      field?: Field;
       excerpt?: boolean;
     }
   | { done: true }
