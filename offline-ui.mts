@@ -27,6 +27,7 @@ const server = createServer(async (req, res) => {
             ? "image/png"
             : "text/html; charset=utf-8",
     );
+    res.setHeader("Vary", "Origin");
     res.end(readFileSync(".ui-test/" + file));
     return;
   }

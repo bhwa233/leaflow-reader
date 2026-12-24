@@ -59,7 +59,8 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req).catch(
         async () =>
-          (await caches.match(req, { cacheName: shell })) ?? Response.error(),
+          (await caches.match(req, { cacheName: shell, ignoreVary: true })) ??
+          Response.error(),
       ),
     );
   } else if (assets.includes(url.pathname) && !url.search) {
