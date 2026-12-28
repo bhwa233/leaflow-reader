@@ -1,5 +1,6 @@
 {
   "name": "leaflow",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -43,7 +44,7 @@
   "scripts": {
     "typecheck": "tsc -p . && tsc -p web && tsc -p tsconfig.tools.json && tsc -p tsconfig.sw.json",
     "lint": "oxlint .",
-    "test": "node migration-test.mts && node api-test.mts && node ai-test.mts && node mcp-test.mts && node demo-feed-test.mts",
+    "test": "node release-check.mts && node migration-test.mts && node api-test.mts && node ai-test.mts && node mcp-test.mts && node demo-feed-test.mts",
     "test:ui": "node dev-ui.mts && node reading-ui.mts && node offline-ui.mts",
     "build:web": "node web.mts",
     "db:local": "wrangler d1 migrations apply DB --local",

@@ -338,7 +338,7 @@ export function Settings({
             >
               {(
                 [
-                  ["default", tr("默认", "Default")],
+                  ["default", tr("默认 · Leaflow", "Default · Leaflow")],
                   ["teal", tr("青碧", "Teal")],
                   ["blue", tr("海蓝", "Blue")],
                   ["purple", tr("紫罗兰", "Violet")],

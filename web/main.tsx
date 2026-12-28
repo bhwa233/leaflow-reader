@@ -72,7 +72,6 @@ import {
   Trash2,
   Rss,
   BookOpen,
-  Waves,
   X,
   ChevronRight,
 } from "lucide-react";
@@ -1461,7 +1460,7 @@ function App() {
           }}
         />
         <div className="brand">
-          <Waves />
+          <img src="/assets/tide.png" alt="" width="23" height="23" />
           Leaflow
           {offline && (
             <small className="offline-indicator">{tr("离线", "Offline")}</small>

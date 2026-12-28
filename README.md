@@ -1,6 +1,6 @@
 # Leaflow
 
-**English** · [简体中文](README.zh-CN.md) · [Live demo](https://leaflow-demo.404174262.workers.dev/) · [Move from Folo](docs/from-folo.md)
+**English** · [简体中文](README.zh-CN.md) · [Live demo](https://leaflow-demo.404174262.workers.dev/) · [Move from Folo](docs/from-folo.md) · [Releases](https://github.com/bhwa233/leaflow-reader/releases)
 
 Leaflow is a single-user RSS reader that runs in your Cloudflare account. Follow RSS, Atom and JSON feeds, read offline, and sync bookmarks and reading progress across devices. One Worker serves the app and refreshes feeds on a schedule. D1 stores your library. No VPS required.
 

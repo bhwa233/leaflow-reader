@@ -1,3 +1,4 @@
+import { version } from "../package.json";
 import {
   useEffect,
   useLayoutEffect,
@@ -291,7 +292,15 @@ export function SettingsCenter({
             ))}
           </nav>
           <div className="settings-version">
-            Leaflow <span>{import.meta.env.VITE_REVISION}</span>
+            <span>Leaflow</span>
+            <a
+              href={`https://github.com/bhwa233/leaflow-reader/releases/tag/v${version}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={tr("更新日志", "Release notes")}
+            >
+              v{version}
+            </a>
           </div>
         </div>
         <div

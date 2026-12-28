@@ -156,7 +156,8 @@
   color: var(--muted);
   font-size: 12px;
 }
-.settings-version span {
+.settings-version a {
+  color: var(--tint);
   font: 11px monospace;
 }
 .settings-content {
@@ -320,6 +321,7 @@
     display: flex;
     padding: 7px;
   }
+  .settings-version span,
   .settings-search kbd,
   .settings-nav {
     display: none;
@@ -340,9 +342,6 @@
     position: absolute;
     right: 55px;
     top: 9px;
-  }
-  .settings-version span {
-    display: none;
   }
   .settings-content > fieldset {
     padding: 0 19px;
@@ -1268,7 +1267,7 @@
   }
 }
 
-main[data-accent]:not([data-accent="default"]) .settings-center {
+main[data-accent] .settings-center {
   --action: var(--accent);
   --tint: var(--accent);
   --chosen: color-mix(in srgb, var(--accent) 15%, var(--card));
@@ -1287,9 +1286,6 @@ main[data-accent]:not([data-accent="default"]) .settings-center {
   border-radius: 50%;
   background: var(--tone);
   color: light-dark(white, #171717);
-}
-.accent-options [data-accent="default"] {
-  --tone: light-dark(#333, #eee);
 }
 .accent-options input:checked + span::after {
   content: "";

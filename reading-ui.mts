@@ -427,6 +427,17 @@ try {
     .locator(".settings-nav [aria-current]")
     .filter({ hasText: "外观" })
     .waitFor();
+  await p.emulateMedia({ colorScheme: "light" });
+  assert.equal(
+    await p.locator(".brand img").evaluate((el) => getComputedStyle(el).filter),
+    "none",
+  );
+  assert.equal(
+    await p
+      .locator(".accent-options input:checked + span")
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgb(15, 110, 110)",
+  );
   await p.getByRole("radio", { name: "海蓝" }).click();
   await p.locator('main[data-accent="blue"]').waitFor();
   assert.ok(await p.getByRole("radio", { name: "海蓝" }).isChecked());

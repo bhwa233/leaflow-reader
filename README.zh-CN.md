@@ -1,6 +1,6 @@
 # Leaflow
 
-**简体中文** · [English](README.md)
+**简体中文** · [English](README.md) · [更新日志](https://github.com/bhwa233/leaflow-reader/releases)
 
 个人 RSS 阅读器。单个 Cloudflare Worker 提供 React 阅读页、Better Auth 登录和 API，D1 保存订阅、文章、设置、历史和阅读进度。Cron 定时刷新，Workers AI 提供摘要与翻译。仅供单账号部署，未开放注册。
 

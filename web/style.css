@@ -52,9 +52,6 @@ main[data-theme="dark"] {
     --accent: light-dark(#111, #fafafa);
   }
 }
-img[src="/assets/tide.png"] {
-  filter: grayscale(1);
-}
 main :focus-visible {
   outline-color: var(--accent);
 }
@@ -164,11 +161,6 @@ aside {
   font-weight: 650;
   height: 46px;
   flex: none;
-}
-.brand > svg {
-  width: 21px;
-  height: 21px;
-  stroke-width: 2.3;
 }
 .brand button {
   padding: 7px;
@@ -1341,6 +1333,9 @@ dialog:has(.offline-panel) .panel {
   line-height: 1.6;
 }
 
+[data-accent="default"] {
+  --tone: light-dark(#0f6e6e, #70d7d7);
+}
 [data-accent="teal"] {
   --tone: light-dark(#08776e, #5eead4);
 }
@@ -1359,7 +1354,7 @@ dialog:has(.offline-panel) .panel {
 [data-accent="green"] {
   --tone: light-dark(#27743d, #86db9b);
 }
-main[data-accent]:not([data-accent="default"]) {
+main[data-accent] {
   --accent: var(--tone);
   --selected: color-mix(in srgb, var(--accent) 15%, var(--paper));
   accent-color: var(--accent);
