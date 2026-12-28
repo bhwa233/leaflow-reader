@@ -10,6 +10,8 @@ type ReadingStyle = Pick<
   | "contentFontSize"
   | "contentLineHeight"
   | "readerWidth"
+  | "theme"
+  | "interfaceSize"
 >;
 export function Typography({
   p,

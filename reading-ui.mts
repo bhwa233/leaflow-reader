@@ -140,7 +140,9 @@ try {
   await p.locator(".feed-link").first().click({ button: "right" });
   await p.getByRole("menuitem", { name: "编辑订阅" }).click();
   await p.locator(".feed-rules").first().waitFor();
+  await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "自动化", exact: true }).click();
+  await p.getByRole("button", { name: "管理规则" }).click();
   await p.getByText("新建规则", { exact: false }).click();
   await p.getByPlaceholder("规则名称").fill("测试规则");
   await p.getByPlaceholder("匹配值").fill("阅读测试文章");
@@ -155,6 +157,7 @@ try {
     .filter({ hasText: "测试规则" })
     .first()
     .waitFor({ timeout: 7000 });
+  await p.keyboard.press("Escape");
   await p.keyboard.press("Escape");
   console.log(
     "PASS local text save, offline view, removal and feed rules menu",
@@ -397,10 +400,17 @@ try {
     "system-ui",
   );
   await shot("settings");
+  await p.keyboard.press("Control+k");
+  await p.getByPlaceholder("搜索设置").fill("行距");
+  await p.keyboard.press("Enter");
+  await p
+    .locator(".settings-nav [aria-current]")
+    .filter({ hasText: "外观" })
+    .waitFor();
   await p.getByLabel("界面字体").click();
   await shot("interface-font-options");
   await p.keyboard.press("Escape");
-  await p.getByRole("button", { name: "AI 模型" }).click();
+  await p.getByRole("button", { name: "模型与服务" }).click();
   const workersId = "@cf/zai-org/glm-4.7-flash";
   await p.getByPlaceholder("搜索名称、厂商或模型 ID").fill("glm");
   await p.getByLabel("模型名称").selectOption(workersId);
@@ -422,7 +432,7 @@ try {
   );
   await p.reload();
   await p.getByText("设置", { exact: true }).click();
-  await p.getByRole("button", { name: "AI 模型" }).click();
+  await p.getByRole("button", { name: "模型与服务" }).click();
   await p.getByLabel("模型名称").waitFor();
   assert.equal(await p.getByLabel("模型名称").inputValue(), "test-model");
   p.once("dialog", (d) => d.accept());
@@ -434,13 +444,16 @@ try {
   assert.equal(await p.getByLabel("模型名称").inputValue(), workersId);
   console.log("PASS private provider setup, persistence and removal");
   await p.getByRole("button", { name: "订阅管理" }).click();
+  await p.getByRole("button", { name: "管理订阅源" }).click();
   await p.getByText("仅看异常", { exact: false }).waitFor();
   await p.locator(".hub summary").click();
   await p.getByLabel("RSSHub", { exact: true }).waitFor();
+  await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "阅读偏好" }).click();
   await p.locator('select[name="interfaceSize"]').selectOption("large");
   await p.locator('select[name="oldest"]').selectOption("1");
-  await p.getByText("保存并同步").click();
+  await p.locator(".settings-status").filter({ hasText: "已完成" }).waitFor();
+  await p.keyboard.press("Escape");
   await p.locator("dialog[open]").waitFor({ state: "detached" });
   await p.reload();
   await title(24).waitFor();
@@ -603,6 +616,12 @@ try {
   await p.locator('[aria-label="菜单"]').click();
   await p.locator(".brand").getByRole("button", { name: "添加订阅" }).click();
   await p.locator("dialog input").first().waitFor();
+  await p.getByRole("button", { name: "设置目录" }).click();
+  await p.getByRole("button", { name: "外观", exact: true }).click();
+  assert.equal(
+    await p.locator(".settings-menu").getAttribute("aria-expanded"),
+    "false",
+  );
   assert.equal(
     await p.evaluate(() => document.documentElement.scrollWidth),
     390,

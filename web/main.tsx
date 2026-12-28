@@ -88,6 +88,7 @@ import {
 import { Article } from "./Article";
 import { Settings } from "./Settings";
 import "./style.css";
+import "./settings.css";
 import { type Item, markRead, useSync } from "./sync";
 const hasExcerpt = (i: Item) => !!i.description && i.description !== i.title;
 function age(value: string | number) {

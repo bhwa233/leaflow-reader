@@ -11,12 +11,19 @@ await build({
   entryPoints: ["web/main.tsx"],
   bundle: true,
   jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"development"' },
+  define: {
+    "import.meta.env.VITE_REVISION": JSON.stringify("dev"),
+    "process.env.NODE_ENV": '"development"',
+  },
   outfile: dir + "/dev.js",
 });
 const css = await postcss([
   tailwind({ content: ["./web/*.tsx"], corePlugins: { preflight: false } }),
-]).process(readFileSync("web/style.css", "utf8"), { from: "web/style.css" });
+]).process(
+  readFileSync("web/style.css", "utf8") +
+    readFileSync("web/settings.css", "utf8"),
+  { from: "web/style.css" },
+);
 writeFileSync(dir + "/dev.css", css.css);
 writeFileSync(
   dir + "/index.html",
