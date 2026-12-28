@@ -401,6 +401,10 @@ try {
   await shot("interface-font-options");
   await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "AI 模型" }).click();
+  const workersId = "@cf/zai-org/glm-4.7-flash";
+  await p.getByLabel("模型名称").selectOption(workersId);
+  await p.getByRole("button", { name: "保存修改" }).click();
+  await p.getByText("已保存 Workers AI 模型").waitFor();
   await p.getByLabel("服务商").selectOption("custom");
   await p.getByLabel("接口地址").fill("https://example.org/v1");
   await p.getByLabel("模型名称").fill("test-model");
@@ -424,6 +428,7 @@ try {
     .getByRole("button", { name: "删除密钥" })
     .waitFor({ state: "detached" });
   assert.equal(await p.getByLabel("服务商").inputValue(), "cf");
+  assert.equal(await p.getByLabel("模型名称").inputValue(), workersId);
   console.log("PASS private provider setup, persistence and removal");
   await p.getByRole("button", { name: "订阅管理" }).click();
   await p.getByText("仅看异常", { exact: false }).waitFor();

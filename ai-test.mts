@@ -5,6 +5,7 @@ import { mf, db } from "./local.mts";
 const app = new Hono<import("./types.ts").Runtime>();
 contentRoutes(app);
 let calls = 0;
+let expectedModel = "mock";
 import type { Bindings } from "./types.ts";
 const env: Bindings = {
   DB: db,
@@ -12,7 +13,7 @@ const env: Bindings = {
   AI: {
     run: async (model, input) => {
       calls++;
-      assert.equal(model, "mock");
+      assert.equal(model, expectedModel);
       assert.equal(input.messages.length, 2);
       return { response: '测试输出 <img onerror="bad">' };
     },
@@ -30,6 +31,26 @@ try {
     );
   }
   assert.equal(calls, 1);
+  for (const workersModel of ["@cf/zai-org/glm-4.7-flash", ""]) {
+    const saved = await app.request(
+      "/library/provider",
+      {
+        method: "POST",
+        headers: { "X-Leaflow-BYOK": "1" },
+        body: JSON.stringify({ enabled: false, workersModel }),
+      },
+      env,
+    );
+    assert.equal(saved.status, 200);
+    expectedModel = workersModel || "mock";
+    const summary = await app.request(
+      "/ai/summary?id=2&language=zh-CN",
+      {},
+      env,
+    );
+    assert.equal(summary.status, 200);
+  }
+  assert.equal(calls, 2);
   const r = await app.request(
     "/ai/translation/batch",
     {
@@ -46,7 +67,7 @@ try {
   const row = JSON.parse(await r.text());
   assert.equal(row.id, "2");
   assert.deepEqual(Object.keys(row.data), ["title", "content"]);
-  assert.equal(calls, 3);
+  assert.equal(calls, 4);
   await db
     .prepare("UPDATE items SET content=? WHERE id='2'")
     .bind("<p>One <b>sentence</b>.</p><p>Two.</p>")

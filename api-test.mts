@@ -427,7 +427,20 @@ try {
     custom,
   );
   await call(providerPath, "POST", { ...byok, key: token }, 200, custom);
-  assert.deepEqual(await call(providerPath), { ...byok, configured: true });
+  assert.deepEqual(await call(providerPath), {
+    ...byok,
+    configured: true,
+    workersModel: "",
+    defaultModel: "",
+  });
+  await call(
+    providerPath,
+    "POST",
+    { enabled: false, workersModel: "@cf/unknown" },
+    400,
+    custom,
+  );
+  assert.equal((await call(providerPath)).enabled, true);
   const beforeJobs = await call(automationPath);
   const background = {
     ...action,

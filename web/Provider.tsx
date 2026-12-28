@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, client } from "./api";
+import { workersModels } from "../workersModels";
 import { t } from "./i18n";
 
 export function Provider({
@@ -32,7 +33,7 @@ export function Provider({
   }
   return (
     <form
-      key={saved.endpoint + saved.model + saved.enabled}
+      key={saved.endpoint + saved.model + saved.enabled + saved.workersModel}
       autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
@@ -49,13 +50,16 @@ export function Provider({
                   model: String(data.get("model")),
                   key: key || undefined,
                 }
-              : { enabled: false },
+              : {
+                  enabled: false,
+                  workersModel: String(data.get("workersModel")),
+                },
           );
           form.reset();
           await refresh();
           return enabled
             ? t("连接成功，已启用自定义模型")
-            : t("已切换至 Workers AI");
+            : t("已保存 Workers AI 模型");
         });
       }}
     >
@@ -69,7 +73,30 @@ export function Provider({
           <option value="custom">{t("OpenAI 兼容接口")}</option>
         </select>
       </label>
-      {enabled && (
+      {!enabled ? (
+        <label>
+          {t("模型名称")}
+          <select
+            name="workersModel"
+            defaultValue={saved.workersModel}
+            style={{ maxWidth: "70%" }}
+          >
+            <option value="">
+              {t("跟随部署默认值")}
+              {saved.defaultModel &&
+                " · " +
+                  (workersModels[
+                    saved.defaultModel as keyof typeof workersModels
+                  ] ?? saved.defaultModel)}
+            </option>
+            {Object.entries(workersModels).map(([id, name]) => (
+              <option key={id} value={id} title={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
         <>
           <p>
             {t(

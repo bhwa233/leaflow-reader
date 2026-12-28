@@ -1,7 +1,8 @@
 const english = {
   "AI 模型": "AI model",
   "连接成功，已启用自定义模型": "Connected. Custom model enabled.",
-  "已切换至 Workers AI": "Switched to Workers AI",
+  "已保存 Workers AI 模型": "Workers AI model saved.",
+  跟随部署默认值: "Deployment default",
   服务商: "Provider",
   "OpenAI 兼容接口": "OpenAI-compatible API",
   "摘要和翻译会把文章发送给所选服务商。测试仅发送简短消息，可能产生费用。":

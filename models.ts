@@ -250,11 +250,13 @@ export type ReaderBody = {
 };
 
 export type AISettings = {
+  workersModel: string;
+  defaultModel: string;
   enabled: boolean;
   endpoint: string;
   model: string;
   configured: boolean;
 };
 export type AIChange =
-  | { enabled: false }
+  | { enabled: false; workersModel?: string }
   | { enabled: true; endpoint: string; model: string; key?: string };

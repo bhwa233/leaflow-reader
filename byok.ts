@@ -9,6 +9,18 @@ import type {
 } from "./types.ts";
 import { invalid, source } from "./feeds.ts";
 
+import { workersModels } from "./workersModels.ts";
+
+const workersConfig = z
+  .object({
+    enabled: z.literal(false),
+    workersModel: z
+      .string()
+      .refine((id) => !id || Object.hasOwn(workersModels, id))
+      .optional(),
+  })
+  .strict();
+
 const config = z
   .object({
     enabled: z.literal(true),
@@ -30,6 +42,20 @@ type Stored = {
 };
 const read = (db: D1Database) =>
   db.prepare("SELECT * FROM ai_provider WHERE id=1").first<Stored>();
+async function settings(db: D1Database) {
+  const row = await db
+    .prepare(
+      "SELECT w.model AS workersModel, p.* FROM workers_ai w LEFT JOIN ai_provider p ON p.id=w.id WHERE w.id=1",
+    )
+    .first<Stored & { workersModel: string; id: number | null }>();
+  if (!row) throw new HTTPException(500);
+  return {
+    custom: row.id ? row : null,
+    workersModel: Object.hasOwn(workersModels, row.workersModel)
+      ? row.workersModel
+      : "",
+  };
+}
 const encoder = new TextEncoder();
 function normalize(raw: string) {
   if (!raw.startsWith("https://")) invalid();
@@ -136,8 +162,9 @@ async function chat(
   }
 }
 export async function provider(env: Bindings): Promise<Bindings> {
-  const row = await read(env.DB);
-  if (!row?.enabled) return env;
+  const { custom: row, workersModel } = await settings(env.DB);
+  if (!row?.enabled)
+    return workersModel ? { ...env, AI_MODEL: workersModel } : env;
   const token = await unseal(env, row);
   return {
     ...env,
@@ -150,8 +177,10 @@ export async function provider(env: Bindings): Promise<Bindings> {
 export function providerRoutes(app: App) {
   const path = "/library/provider";
   app.get(path, async (c) => {
-    const row = await read(c.env.DB);
+    const { custom: row, workersModel } = await settings(c.env.DB);
     return c.json({
+      workersModel,
+      defaultModel: c.env.AI_MODEL ?? "",
       enabled: !!row?.enabled,
       endpoint: row?.endpoint ?? "https://api.openai.com/v1",
       model: row?.model ?? "",
@@ -162,13 +191,16 @@ export function providerRoutes(app: App) {
     if (c.req.header("X-Leaflow-BYOK") !== "1") invalid();
     const body = await c.req.json<unknown>();
     const db = c.env.DB;
-    if (
-      z
-        .object({ enabled: z.literal(false) })
-        .strict()
-        .safeParse(body).success
-    ) {
-      await db.prepare("UPDATE ai_provider SET enabled=0 WHERE id=1").run();
+    const workers = workersConfig.safeParse(body);
+    if (workers.success) {
+      const disable = db.prepare("UPDATE ai_provider SET enabled=0 WHERE id=1");
+      const model = workers.data.workersModel;
+      if (model === undefined) await disable.run();
+      else
+        await db.batch([
+          disable,
+          db.prepare("UPDATE workers_ai SET model=? WHERE id=1").bind(model),
+        ]);
       return c.json({ ok: true });
     }
     const b = config.parse(body);

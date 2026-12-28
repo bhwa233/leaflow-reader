@@ -1,0 +1,2 @@
+CREATE TABLE workers_ai (id INTEGER PRIMARY KEY CHECK(id=1), model TEXT NOT NULL);
+INSERT INTO workers_ai VALUES(1,'');
