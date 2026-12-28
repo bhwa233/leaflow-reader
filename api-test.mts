@@ -446,14 +446,23 @@ try {
   await tick();
   const jobs = await db
     .prepare(
-      "SELECT kind,state,attempts FROM automation_log WHERE entry IN(SELECT id FROM items WHERE feed=?) AND kind!='local'",
+      "SELECT rule,kind,state,attempts,error FROM automation_log WHERE entry IN(SELECT id FROM items WHERE feed=?) AND kind!='local'",
     )
     .bind(jobFeed.id)
     .all();
-  assert.equal(jobs.results.filter((j) => j.state === "done").length, 4);
   assert.equal(
-    jobs.results.filter((j) => j.state === "pending" && j.attempts === 1)
-      .length,
+    jobs.results.filter((j) => j.state === "done").length,
+    4,
+    JSON.stringify(jobs.results),
+  );
+  assert.equal(
+    jobs.results.filter(
+      (j) =>
+        j.state === "pending" &&
+        j.attempts === 1 &&
+        j.error === "HTTP 503" &&
+        j.rule === "retry",
+    ).length,
     1,
   );
   const article = (

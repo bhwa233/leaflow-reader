@@ -13,6 +13,8 @@ type Log = {
   rule: string;
   title: string;
   state: string;
+  attempts: number;
+  error: string | null;
   kind: string;
   created: number;
 };
@@ -258,6 +260,7 @@ export function Automation({ feeds, run, changed }: Props) {
                 {date(l.created)} ·{" "}
                 {rules.find((r) => r.id === l.rule)?.name || "—"} · {l.kind} ·{" "}
                 {l.state}
+                {l.error && " · " + l.error + " (" + l.attempts + "/3)"}
               </small>
               {l.title}
             </div>

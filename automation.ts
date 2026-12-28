@@ -29,7 +29,7 @@ export function automationRoutes(app: App) {
     const db = c.env.DB;
     const logs = await all(
       db,
-      "SELECT l.id,l.created,l.rule,l.kind,l.state,i.title FROM automation_log l JOIN items i ON i.id=l.entry ORDER BY l.id DESC LIMIT 30",
+      "SELECT l.id,l.created,l.rule,l.kind,l.state,l.attempts,l.error,i.title FROM automation_log l JOIN items i ON i.id=l.entry ORDER BY l.id DESC LIMIT 30",
     );
     return c.json({ ...(await config(db)), logs });
   });
@@ -140,6 +140,7 @@ export async function runJobs(env: Bindings) {
   const cfg = await config(db);
   for (const j of jobs) {
     let state = "done";
+    let error: string | null = null;
     try {
       const r = cfg.rules.find((r) => r.id === j.rule && r.enabled);
       if (
@@ -167,7 +168,7 @@ export async function runJobs(env: Bindings) {
               "Content-Type": "application/json",
               "Idempotency-Key": j.rule + "-" + j.entry,
             },
-            redirect: "error",
+            redirect: "manual",
             signal: AbortSignal.timeout(8000),
             body: JSON.stringify({
               entry,
@@ -176,7 +177,10 @@ export async function runJobs(env: Bindings) {
             }),
           });
           await response.body?.cancel();
-          if (!response.ok) throw Error("Webhook failed");
+          if (!response.ok) {
+            error = "HTTP " + response.status;
+            throw Error("Webhook failed");
+          }
         } else {
           const label = await prepareAI(
             env,
@@ -195,13 +199,15 @@ export async function runJobs(env: Bindings) {
             ).run();
         }
       }
-    } catch {
+    } catch (e) {
+      error ??= e instanceof Error ? e.name : "Error";
       state = j.attempts >= 3 ? "failed" : "pending";
     }
     await sql(
       db,
-      "UPDATE automation_log SET state=?,due=? WHERE id=? AND attempts=? AND state='pending'",
+      "UPDATE automation_log SET state=?,error=?,due=? WHERE id=? AND attempts=? AND state='pending'",
       state,
+      error,
       Date.now() + 60000 * j.attempts,
       j.id,
       j.attempts,
