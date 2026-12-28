@@ -30,6 +30,33 @@ const mf = new Miniflare(
         },
         outboundService: async (request) => {
           const u = new URL(request.url);
+          if (u.hostname === "fcm.googleapis.com" && u.pathname === "/mock") {
+            return new Response(null, {
+              status:
+                request.headers.get("authorization")?.startsWith("vapid ") &&
+                request.headers.get("content-encoding") === "aes128gcm" &&
+                (await request.arrayBuffer()).byteLength > 100
+                  ? 201
+                  : 400,
+            });
+          }
+          if (
+            u.hostname === "example.org" &&
+            u.pathname.startsWith("/extended")
+          ) {
+            const b = (await request.json()) as {
+              entry: { content: string; media: unknown[] };
+              feed: { title: string };
+            };
+            return new Response(null, {
+              status:
+                b.entry.content.includes("Article") &&
+                b.entry.media.length === 1 &&
+                b.feed.title === "Jobs"
+                  ? 204
+                  : 400,
+            });
+          }
           if (u.hostname === "example.org" && u.pathname === "/hook") {
             const body = (await request.json()) as {
               entry: { title: string };

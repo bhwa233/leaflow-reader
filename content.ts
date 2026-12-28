@@ -354,7 +354,7 @@ export async function prepareAI(
   const sink = async () => {};
   if (kind === "translate") {
     await generate(env, row, "title", lang, false, sink);
-    if (row.content && row.description)
+    if (row.content && readable(row.content) && row.description)
       await generate(env, row, "description", lang, false, sink);
   }
   const value = await generate(
@@ -413,7 +413,7 @@ export function contentRoutes(app: App) {
           await emit({ text: data, index: 0, total: 1 });
         } else {
           await generate(env, row, "title", lang, false, emit);
-          if (row.content && row.description)
+          if (row.content && readable(row.content) && row.description)
             await generate(env, row, "description", lang, false, emit);
           if (!(await generate(env, row, field, lang, false, emit)))
             return emit({ empty: true });

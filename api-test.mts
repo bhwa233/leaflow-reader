@@ -508,7 +508,10 @@ try {
       { from: "Two", to: "Updated" },
       { from: "Article", to: "<img onerror=x>" },
     ],
-    actions: ["original"],
+    actions: ["original", "notify"],
+    webhook: "https://example.org/extended1",
+    webhooks: ["https://example.org/extended2"],
+    extended: true,
     tags: ["matched"],
   };
   const statusRule = {
@@ -522,6 +525,14 @@ try {
     ...baseRules,
     rules: [more, statusRule],
   });
+  const testDevice = {
+    endpoint: "https://fcm.googleapis.com/mock",
+    keys: {
+      p256dh: (await call(automationPath + "/push")).key,
+      auth: Buffer.alloc(16, 1).toString("base64url"),
+    },
+  };
+  await call(automationPath + "/push", "POST", testDevice);
   const scoped = (await follow("https://example.org/jobs")).feed;
   const hit = (await entries({ feedId: scoped.id, withContent: true }))[0]
     .entries;
@@ -536,6 +547,20 @@ try {
   await tick();
   const after = (await entries({ feedId: scoped.id }))[0];
   assert.ok(after.read && after.entries.categories.includes("later"));
+  const deliveries = await db
+    .prepare(
+      "SELECT kind,state,error FROM automation_log WHERE entry=? AND kind!='local'",
+    )
+    .bind(hit.id)
+    .all();
+  assert.equal(deliveries.results.length, 3);
+  assert.ok(
+    deliveries.results.every((j) => j.state === "done"),
+    JSON.stringify(deliveries.results),
+  );
+  await call(automationPath + "/push", "DELETE", {
+    endpoint: testDevice.endpoint,
+  });
   assert.equal((await call(automationPath + "/push")).key.length, 87);
   await call(automationPath, "PUT", {
     ...baseRules,
