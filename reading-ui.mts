@@ -446,7 +446,7 @@ try {
   await p.getByRole("button", { name: "订阅管理" }).click();
   await p.getByRole("button", { name: "管理订阅源" }).click();
   await p.getByText("仅看异常", { exact: false }).waitFor();
-  await p.locator(".hub summary").click();
+  await p.locator(".hub summary").filter({ hasText: "RSSHub" }).click();
   await p.getByLabel("RSSHub", { exact: true }).waitFor();
   await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "阅读偏好" }).click();
