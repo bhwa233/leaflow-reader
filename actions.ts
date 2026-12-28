@@ -33,11 +33,14 @@ export async function config(db: D1Database): Promise<Config> {
   return { ...row, rules: JSON.parse(row.rules) };
 }
 export function compileRules(rules: Rule[], env: Pick<Bindings, "FEED_HOSTS">) {
+  const needsBody = rules.some((r) =>
+    r.conditions.some((c) => c.field === "content" || c.field === "length"),
+  );
   const ids = new Set<string>();
   const list = rules.map((r) => {
     if (ids.has(r.id)) invalid("Duplicate rule");
     ids.add(r.id);
-    if (!r.actions.length && !r.tags.length && !r.webhook)
+    if (r.enabled && !r.actions.length && !r.tags.length && !r.webhook)
       invalid("Choose an action");
     if (
       r.webhook &&
@@ -86,7 +89,7 @@ export function compileRules(rules: Rule[], env: Pick<Bindings, "FEED_HOSTS">) {
   });
   return (i: Candidate): Effects => {
     if (!list.length) return {};
-    const body = readable(i.content || "");
+    const body = needsBody ? readable(i.content || "") : "";
     const types = (JSON.parse(i.attachments || "[]") as { type: string }[]).map(
       (a) => a.type.split("/")[0],
     );

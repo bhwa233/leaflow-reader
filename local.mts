@@ -30,6 +30,22 @@ const mf = new Miniflare(
         },
         outboundService: async (request) => {
           const u = new URL(request.url);
+          if (u.hostname === "example.org" && u.pathname === "/hook") {
+            const body = (await request.json()) as {
+              entry: { title: string };
+              tags: string[];
+            };
+            if (
+              request.method !== "POST" ||
+              !request.headers.get("Idempotency-Key") ||
+              body.entry.title !== "Two" ||
+              !body.tags.includes("audio")
+            )
+              return new Response("bad", { status: 400 });
+            return new Response(null, { status: 204 });
+          }
+          if (u.hostname === "example.org" && u.pathname === "/fail-hook")
+            return new Response("retry", { status: 503 });
           if (
             u.hostname === "example.org" &&
             u.pathname === "/redirect/chat/completions"

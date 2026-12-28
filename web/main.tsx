@@ -1,3 +1,4 @@
+import { syncMinutes } from "./syncInterval";
 import "./register";
 import { fontFamily, useWebFont } from "./Fonts";
 import {
@@ -175,21 +176,12 @@ function App() {
     let timer: number;
     const schedule = () => {
       clearInterval(timer);
-      timer = window.setInterval(
-        () => {
-          if (document.hidden || !navigator.onLine) return;
-          sync(false);
-          void client.invalidateQueries({ queryKey: ["list"] });
-          void client.invalidateQueries({ queryKey: ["counts"] });
-        },
-        Math.min(
-          1440,
-          Math.max(
-            1,
-            Number(localStorage.getItem("leaflow.syncMinutes")) || 15,
-          ),
-        ) * 60000,
-      );
+      timer = window.setInterval(() => {
+        if (document.hidden || !navigator.onLine) return;
+        sync(false);
+        void client.invalidateQueries({ queryKey: ["list"] });
+        void client.invalidateQueries({ queryKey: ["counts"] });
+      }, syncMinutes() * 60000);
     };
     schedule();
     window.addEventListener("leaflow-schedule", schedule);

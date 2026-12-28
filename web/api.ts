@@ -74,6 +74,20 @@ export async function request(
     location.replace("/login");
   }
   if (r.status === 401) location.replace("/login");
+  if (!r.ok && path.startsWith("/library/automation")) {
+    if (r.status === 409)
+      throw Error(
+        language === "en"
+          ? "Settings changed. Refresh before saving."
+          : "配置已在其他页面修改，请刷新后再保存。",
+      );
+    if (r.status === 400)
+      throw Error(
+        language === "en"
+          ? "Check conditions, actions and HTTPS webhook URL."
+          : "请检查条件值、正则和 HTTPS 地址，并至少选择一项动作。",
+      );
+  }
   if (!r.ok)
     throw Error(
       path === "/library/provider"

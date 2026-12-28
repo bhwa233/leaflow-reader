@@ -2,11 +2,7 @@ import { useState } from "react";
 import { saveConfig, useAutomation } from "./Automation";
 import { tr } from "./ReaderTools";
 import { request, type Feed } from "./api";
-export const syncMinutes = () =>
-  Math.max(
-    1,
-    Math.min(1440, Number(localStorage.getItem("leaflow.syncMinutes")) || 15),
-  );
+import { syncMinutes } from "./syncInterval";
 export function Schedule({
   feeds,
   picked,

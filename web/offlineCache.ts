@@ -1,3 +1,4 @@
+import { syncMinutes } from "./syncInterval";
 import Dexie, { type Table } from "dexie";
 import type {
   Row,
@@ -744,17 +745,7 @@ async function sync(token: number, force: boolean) {
     await values.put(bundle, "bundle");
   }
   assertLive(token);
-  if (
-    !force &&
-    !pending &&
-    last &&
-    Date.now() - last <
-      Math.min(
-        1440,
-        Math.max(1, Number(localStorage.getItem("leaflow.syncMinutes")) || 15),
-      ) *
-        60000
-  )
+  if (!force && !pending && last && Date.now() - last < syncMinutes() * 60000)
     return;
   for (const path of metaPaths) {
     const data = await fetchJSON<unknown>(path);

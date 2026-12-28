@@ -78,7 +78,8 @@ export function useAutomation() {
   });
 }
 export async function saveConfig(data: Config) {
-  await request(path, data, "PUT");
+  const { revision, rules, minutes, capacity } = data;
+  await request(path, { revision, rules, minutes, capacity }, "PUT");
 }
 export function Automation({ feeds, run, changed }: Props) {
   const query = useAutomation(),

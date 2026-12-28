@@ -37,22 +37,15 @@ export function automationRoutes(app: App) {
     const cfg = settings.parse(await c.req.json());
     compileRules(cfg.rules, c.env);
     const db = c.env.DB;
-    const [result] = await db.batch([
-      sql(
-        db,
-        "UPDATE automation SET minutes=?,capacity=?,rules=?,revision=revision+1 WHERE revision=? RETURNING revision",
-        cfg.minutes,
-        cfg.capacity,
-        JSON.stringify(cfg.rules),
-        cfg.revision,
-      ),
-      sql(
-        db,
-        "UPDATE feeds SET next=min(next,unixepoch()*1000+?*60000) WHERE changes()>0 AND active=1 AND failures=0 AND minutes IS NULL",
-        cfg.minutes,
-      ),
-    ]);
-    if (!result.results.length) return c.json({ error: "conflict" }, 409);
+    const result = await sql(
+      db,
+      "UPDATE automation SET minutes=?,capacity=?,rules=?,revision=revision+1 WHERE revision=? RETURNING revision",
+      cfg.minutes,
+      cfg.capacity,
+      JSON.stringify(cfg.rules),
+      cfg.revision,
+    ).first();
+    if (!result) return c.json({ error: "conflict" }, 409);
     return c.json({ ok: true });
   });
   app.put(path + "/interval", async (c) => {
@@ -207,7 +200,7 @@ export async function runJobs(env: Bindings) {
     }
     await sql(
       db,
-      "UPDATE automation_log SET state=?,due=? WHERE id=? AND attempts=?",
+      "UPDATE automation_log SET state=?,due=? WHERE id=? AND attempts=? AND state='pending'",
       state,
       Date.now() + 60000 * j.attempts,
       j.id,
