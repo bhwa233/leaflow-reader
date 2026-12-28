@@ -313,25 +313,30 @@ export function Article({
   back: () => void;
   fail: (e: unknown) => void;
 }) {
-  const [full, toggle] = useState(
+  const [fullOverride, toggle] = useState<boolean>();
+  const [aiOverride, set] = useState<string>();
+  const { data: r, error } = useQuery(articleQuery(id));
+  const full =
+    fullOverride ??
+    ((!!r?.entries.full && navigator.onLine && !restored) ||
       action === "full" ||
-        (navigator.onLine && !restored && rules?.reading === "full"),
-    ),
-    [ai, set] = useState(
-      restored
-        ? ""
-        : action === "translate" || action === "summary"
-          ? action
+      (navigator.onLine && !restored && rules?.reading === "full"));
+  const ai =
+    aiOverride ??
+    (restored
+      ? ""
+      : action === "translate" || action === "summary"
+        ? action
+        : r?.entries.ai
+          ? r.entries.ai
           : rules?.ai && rules.ai !== "inherit"
             ? rules.ai === "off"
               ? ""
               : rules.ai
             : p.summary
               ? "summary"
-              : "",
-    );
+              : "");
   const scroll = useRef<HTMLDivElement>(null);
-  const { data: r, error } = useQuery(articleQuery(id));
   useEffect(() => {
     const key = ["article", id];
     if (!navigator.onLine || !config() || client.getQueryData(key)) return;
@@ -361,7 +366,7 @@ export function Article({
   const { parts, status } = useReaderAI(
     id,
     full,
-    p.actionLanguage,
+    a?.language || p.actionLanguage,
     a ? ai : "",
   );
   const title = translating

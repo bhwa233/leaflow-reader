@@ -36,6 +36,14 @@ import {
   subscriptionUrl,
   fetchFeed,
 } from "./feeds.ts";
+import { config, compileRules } from "./actions.ts";
+import { settings } from "./actionSchema.ts";
+import { z } from "zod";
+const restoredActions = z.object({
+  tags: z.array(z.string().max(40)).optional(),
+  hide: z.boolean().optional(),
+  full: z.boolean().optional(),
+});
 import { render } from "./rich.ts";
 
 function validId(x: unknown): x is string {
@@ -297,13 +305,22 @@ export function library(app: App) {
   app.get("/library/backup/:type", async (c) => {
     const db = c.env.DB,
       type = c.req.param("type");
-    if (type === "settings")
+    if (type === "settings") {
+      const cfg = await config(db);
       return c.json({
+        hub: await db
+          .prepare("SELECT base FROM hub_config")
+          .first<string>("base"),
+        automation: {
+          ...cfg,
+          rules: cfg.rules.map((r) => ({ ...r, webhook: "", enabled: false })),
+        },
         preferences: await all<PreferenceRow>(db, "SELECT * FROM preferences"),
         options: await db
           .prepare("SELECT * FROM reader_options")
           .first<ReaderOptions>(),
       });
+    }
     const query =
       type === "feeds"
         ? "SELECT id,url,fetch_url,rules,title,description,siteUrl,alias,minutes,active,view,category,created FROM feeds WHERE id>? ORDER BY id LIMIT 100"
@@ -343,6 +360,37 @@ export function library(app: App) {
             r.tab,
             r.payload,
             now(),
+          ),
+        );
+      }
+      if ("automation" in data && data.automation) {
+        const cfg = settings.parse(data.automation),
+          existing = await config(db);
+        const merged = [...existing.rules];
+        for (const r of cfg.rules) {
+          if (merged.some((x) => x.id === r.id)) continue;
+          merged.push({ ...r, enabled: false, webhook: "" });
+        }
+        compileRules(merged, c.env);
+        cmds.push(
+          sql(
+            db,
+            "UPDATE automation SET rules=?,minutes=CASE WHEN revision=0 THEN ? ELSE minutes END,capacity=CASE WHEN revision=0 THEN ? ELSE capacity END,revision=revision+1 WHERE revision=?",
+            JSON.stringify(merged),
+            cfg.minutes,
+            cfg.capacity,
+            existing.revision,
+          ),
+        );
+      }
+      if ("hub" in data && data.hub) {
+        const url = new URL(source(data.hub, c.env));
+        if (url.protocol !== "https:" || url.search) invalid();
+        cmds.push(
+          sql(
+            db,
+            "INSERT OR IGNORE INTO hub_config VALUES(1,?)",
+            url.href.endsWith("/") ? url.href.slice(0, -1) : url.href,
           ),
         );
       }
@@ -394,7 +442,7 @@ export function library(app: App) {
         cmds.push(
           sql(
             db,
-            `INSERT INTO items(id,feed,guid,url,title,author,content,description,published,inserted,seen,star,attachments) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(feed,guid) DO UPDATE SET seen=max(items.seen,excluded.seen),star=coalesce(items.star,excluded.star)`,
+            `INSERT INTO items(id,feed,guid,url,title,author,content,description,published,inserted,seen,star,attachments,actions) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(feed,guid) DO UPDATE SET seen=max(items.seen,excluded.seen),star=coalesce(items.star,excluded.star)`,
             r.id,
             ...key,
             url.href,
@@ -412,6 +460,9 @@ export function library(app: App) {
             Number(!!r.seen),
             r.star ? date(r.star) : null,
             JSON.stringify(media.parse(JSON.parse(r.attachments || "[]"))),
+            JSON.stringify(
+              restoredActions.parse(JSON.parse(r.actions || "{}")),
+            ),
           ),
         );
         if (Number.isSafeInteger(r.opened))

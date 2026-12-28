@@ -171,7 +171,71 @@ try {
   assert.equal(direct.title, "Atom");
   const { feed } = await follow(url);
   assert.equal((await follow(url)).feed.id, feed.id);
+  const automationPath = "/library/automation";
+  const original = await call(automationPath);
+  const action = {
+    id: "test",
+    enabled: true,
+    name: "Tag audio",
+    feeds: [],
+    match: "all",
+    conditions: [
+      { field: "title", op: "regex", value: "^twO$" },
+      { field: "type", op: "equals", value: "audio" },
+    ],
+    tags: ["audio"],
+    actions: [],
+    webhook: "",
+    language: "zh-CN",
+  };
+  const updated = { ...original, minutes: 1, rules: [action] };
+  await call(automationPath, "PUT", updated);
+  await call(automationPath, "PUT", updated, 409);
   const atom = (await follow("rsshub://atom")).feed;
+  assert.equal((await entries({ query: "#audio" })).length, 1);
+  await call("/feeds/refresh?id=" + atom.id);
+  const matched = await call(automationPath);
+  assert.equal(matched.logs.length, 1);
+  const preview = await call(automationPath + "/preview", "POST", {
+    rule: { ...action, actions: ["hide"] },
+  });
+  assert.equal(preview.hits.length, 1);
+  assert.equal((await entries({ query: "#audio" })).length, 1);
+  await call(automationPath + "/preview", "POST", {
+    rule: { ...action, actions: ["hide"] },
+    ids: [preview.hits[0].id],
+  });
+  assert.equal((await entries({ query: "#audio" })).length, 0);
+  await call(automationPath + "/show", "POST", { id: preview.hits[0].id });
+  await call(automationPath + "/interval", "PUT", {
+    ids: [atom.id],
+    minutes: 1,
+  });
+  assert.equal(
+    await db
+      .prepare("SELECT minutes FROM feeds WHERE id=?")
+      .bind(atom.id)
+      .first("minutes"),
+    1,
+  );
+  await call(automationPath + "/interval", "PUT", {
+    ids: [atom.id],
+    minutes: null,
+  });
+  await call(automationPath, "PUT", {
+    ...matched,
+    rules: [{ ...action, webhook: "https://example.org/secret-key" }],
+  });
+  const safeSettings = await call("/library/backup/settings");
+  assert.equal(safeSettings.automation.rules[0].enabled, false);
+  assert.equal(safeSettings.automation.rules[0].webhook, "");
+  await call(automationPath, "PUT", {
+    ...original,
+    revision: matched.revision + 1,
+  });
+  console.log(
+    "PASS action preview, new-only matching, hidden recovery, redaction, batch frequency and revision checks",
+  );
   await follow("https://example.org/json");
   assert.equal((await entries({})).length, 4);
   assert.ok(

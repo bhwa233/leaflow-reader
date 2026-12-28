@@ -1,3 +1,5 @@
+import { exportData } from "./exportData";
+import { Automation, autoTab } from "./Automation";
 import { FontPicker } from "./Fonts";
 import { useAppearance } from "./Typography";
 import { config, hasPending } from "./offlineCache";
@@ -24,7 +26,6 @@ import {
 import {
   api,
   demo,
-  backup,
   restore,
   client,
   message,
@@ -35,6 +36,7 @@ const tabs = [
   [t("阅读偏好"), SlidersHorizontal],
   [t("添加订阅"), Plus],
   [t("订阅管理"), Rss],
+  [autoTab, Sparkles],
   [t("数据与密码"), Database],
   [tr("离线与缓存", "Offline & cache"), HardDrive],
   [t("AI 模型"), Sparkles],
@@ -400,6 +402,9 @@ export function Settings({
                 </button>
               </form>
             )}
+            {tab === autoTab && !demo && (
+              <Automation {...{ feeds, run, changed }} />
+            )}
             {tab === t("订阅管理") && (
               <FeedManager {...{ feeds, changed, run }} />
             )}
@@ -436,7 +441,15 @@ export function Settings({
                     }}
                   />
                 </label>
-                <button onClick={() => run(backup)}>
+                <div className="feed-actions">
+                  <button onClick={() => run(() => exportData("csv"))}>
+                    {tr("导出文章 CSV", "Export articles CSV")}
+                  </button>
+                  <button onClick={() => run(() => exportData("md"))}>
+                    {tr("导出 Markdown", "Export Markdown")}
+                  </button>
+                </div>
+                <button onClick={() => run(() => exportData("json"))}>
                   {t("下载 JSON 备份")}
                 </button>
                 <small>

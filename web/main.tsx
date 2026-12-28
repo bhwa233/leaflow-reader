@@ -172,11 +172,32 @@ function App() {
     window.addEventListener("leaflow-replayed", refresh);
     window.addEventListener("leaflow-cache-error", warn);
     document.addEventListener("visibilitychange", focus);
-    const timer = setInterval(focus, 900000);
+    let timer: number;
+    const schedule = () => {
+      clearInterval(timer);
+      timer = window.setInterval(
+        () => {
+          if (document.hidden || !navigator.onLine) return;
+          sync(false);
+          void client.invalidateQueries({ queryKey: ["list"] });
+          void client.invalidateQueries({ queryKey: ["counts"] });
+        },
+        Math.min(
+          1440,
+          Math.max(
+            1,
+            Number(localStorage.getItem("leaflow.syncMinutes")) || 15,
+          ),
+        ) * 60000,
+      );
+    };
+    schedule();
+    window.addEventListener("leaflow-schedule", schedule);
     focus();
     return () => {
       window.removeEventListener("storage", otherTab);
       clearInterval(timer);
+      window.removeEventListener("leaflow-schedule", schedule);
       window.removeEventListener("online", reconnect);
       window.removeEventListener("offline", disconnected);
       window.removeEventListener("leaflow-replayed", refresh);
@@ -1878,6 +1899,11 @@ function App() {
                       <time title={date(i.opened || i.published)}>
                         {age(i.opened || i.published)}
                       </time>
+                      {i.row?.entries.categories?.length ? (
+                        <span className="truncate">
+                          #{i.row.entries.categories.join(" #")}
+                        </span>
+                      ) : null}
                       {i.row && !i.row.read && <b />}
                     </small>
                     <span className="headline" title={i.title ?? undefined}>

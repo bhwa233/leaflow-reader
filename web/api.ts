@@ -227,31 +227,6 @@ export const date = (s: string | number) =>
   });
 export const safe = (url: string | null | undefined) =>
   typeof url === "string" && /^https?:\/\//i.test(url) ? url : undefined;
-export async function backup() {
-  async function pages<T extends { id: string }>(
-    get: (after: string) => Promise<{ data: T[] }>,
-  ) {
-    const rows: T[] = [];
-    for (;;) {
-      const { data } = await get(rows.at(-1)?.id ?? "");
-      if (!data.length) return rows;
-      rows.push(...data);
-    }
-  }
-  const b = {
-    format: "Leaflow/1",
-    settings: await api("/library/backup/settings"),
-    feeds: await pages((after) => api(`/library/backup/feeds?after=${after}`)),
-    items: await pages((after) => api(`/library/backup/items?after=${after}`)),
-  };
-  const a = document.createElement("a");
-  a.download = "Leaflow-" + new Date().toISOString().slice(0, 10) + ".json";
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(b)], { type: "application/json" }),
-  );
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-}
 export async function restore(file: File) {
   const b: {
     format: string;
@@ -260,7 +235,7 @@ export async function restore(file: File) {
     settings: BackupSettings;
   } = JSON.parse(await file.text());
   if (
-    !["Leaflow/1", "Folo-CF/1"].includes(b.format) ||
+    !["Leaflow/2", "Leaflow/1", "Folo-CF/1"].includes(b.format) ||
     !Array.isArray(b.feeds) ||
     !Array.isArray(b.items) ||
     !b.settings
@@ -268,7 +243,14 @@ export async function restore(file: File) {
     throw Error(t("文件格式不正确"));
   if (
     !confirm(
-      t("确认合并 ") +
+      (b.settings.automation
+        ? (language === "en"
+            ? "Rules import disabled. Existing settings win. Rules: "
+            : "导入规则默认停用，保留已有配置。规则数 ") +
+          b.settings.automation.rules.length +
+          " · "
+        : "") +
+        t("确认合并 ") +
         b.feeds.length +
         t(" 个订阅和 ") +
         b.items.length +
@@ -293,6 +275,15 @@ export async function restore(file: File) {
     }
     if (data.length) await send();
   }
+  if (
+    b.settings.hub &&
+    !confirm(
+      (language === "en"
+        ? "Restore trusted RSSHub address if unset? "
+        : "若未配置 RSSHub，是否恢复此可信实例？ ") + b.settings.hub,
+    )
+  )
+    delete b.settings.hub;
   await api("/library/restore/settings", { data: b.settings });
   location.reload();
 }

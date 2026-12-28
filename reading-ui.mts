@@ -140,6 +140,21 @@ try {
   await p.locator(".feed-link").first().click({ button: "right" });
   await p.getByRole("menuitem", { name: "编辑订阅" }).click();
   await p.locator(".feed-rules").first().waitFor();
+  await p.getByRole("button", { name: "自动化", exact: true }).click();
+  await p.getByText("新建规则", { exact: false }).click();
+  await p.getByPlaceholder("规则名称").fill("测试规则");
+  await p.getByPlaceholder("匹配值").fill("阅读测试文章");
+  await p.getByPlaceholder("添加标签，用逗号分隔").fill("测试");
+  await p.getByRole("button", { name: "预览匹配" }).click();
+  await p
+    .getByRole("button", { name: "对本页执行" })
+    .waitFor({ timeout: 7000 });
+  await p.getByRole("button", { name: "保存规则" }).click();
+  await p
+    .locator(".rule-box strong")
+    .filter({ hasText: "测试规则" })
+    .first()
+    .waitFor({ timeout: 7000 });
   await p.keyboard.press("Escape");
   console.log(
     "PASS local text save, offline view, removal and feed rules menu",
