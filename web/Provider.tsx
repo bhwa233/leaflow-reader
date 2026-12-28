@@ -1,4 +1,12 @@
-import { useState } from "react";
+import { SettingChoice } from "./SettingChoice";
+import {
+  Search,
+  Check,
+  ChevronsUpDown,
+  RefreshCw,
+  PlugZap,
+} from "lucide-react";
+import { useRef, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { tr } from "./ReaderTools";
 import { api, client, request } from "./api";
@@ -38,6 +46,26 @@ export function Provider({
       },
   });
 
+  const [open, setOpen] = useState(false);
+  const [cursor, highlight] = useState(0);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (open)
+      document
+        .getElementById("model-" + cursor)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [open, cursor, search]);
+  function dismiss() {
+    setOpen(false);
+    filter("");
+    highlight(0);
+  }
+  function pick(id: string) {
+    selectModel(id);
+    report("");
+    dismiss();
+    trigger.current?.focus();
+  }
   if (!saved)
     return query.isError ? (
       <button onClick={() => query.refetch()}>{t("加载失败，点击重试")}</button>
@@ -62,6 +90,9 @@ export function Provider({
       .toLowerCase()
       .includes(search.trim().toLowerCase()),
   );
+  const choices = search.trim()
+    ? matches
+    : [{ id: "", name: t("跟随部署默认值") }, ...list];
   const canFallback = !!saved.defaultModel && active !== saved.defaultModel;
   const needsKey = !saved.configured || endpoint.trim() !== saved.endpoint;
   async function refresh() {
@@ -105,127 +136,154 @@ export function Provider({
         });
       }}
     >
-      <label>
-        {t("服务商")}
-        <select
-          value={enabled ? "custom" : "cf"}
-          onChange={(e) => choose(e.target.value === "custom")}
-        >
-          <option value="cf">Cloudflare Workers AI</option>
-          <option value="custom">{t("OpenAI 兼容接口")}</option>
-        </select>
-      </label>
+      <SettingChoice
+        label={t("服务商")}
+        value={enabled ? "custom" : "cf"}
+        options={[
+          ["cf", "Cloudflare Workers AI"],
+          ["custom", t("OpenAI 兼容接口")],
+        ]}
+        onChange={(id) => {
+          choose(id === "custom");
+          report("");
+        }}
+      />
       {!enabled ? (
         <>
-          <p>
-            {tr(
-              "摘要、翻译和自动分类共用一个模型。",
-              "One model for summaries, translation and automatic tagging.",
-            )}
-          </p>
-          <div className="model-tools">
-            <input
-              type="search"
-              placeholder={tr(
-                "搜索名称、厂商或模型 ID",
-                "Search model or publisher",
-              )}
-              value={search}
-              onChange={(e) => filter(e.target.value)}
-            />
-            <button
-              type="button"
-              disabled={catalog.isFetching}
-              onClick={() => catalog.refetch()}
-            >
-              {tr("刷新列表", "Refresh list")}
-            </button>
-          </div>
-          <small>
-            {catalog.isFetching
-              ? tr("正在获取模型…", "Loading models…")
-              : catalog.data?.live
-                ? tr("文本生成模型", "Text generation") + " · " + matches.length
-                : tr(
-                    "在线目录不可用，显示内置模型",
-                    "Catalog unavailable, showing built-in models",
-                  )}
-          </small>
-          <label>
-            {t("模型名称")}
-            <select
-              name="workersModel"
-              value={selected}
-              onChange={(e) => {
-                selectModel(e.target.value);
-                report("");
-                filter("");
-              }}
-              style={{ maxWidth: "70%" }}
-            >
-              <option value="">
-                {t("跟随部署默认值")} ·{" "}
-                {list.find((m) => m.id === saved.defaultModel)?.name ||
-                  saved.defaultModel}
-              </option>
-              {selected && !matches.some((m) => m.id === selected) && (
-                <option value={selected}>{current?.name || selected}</option>
-              )}
-              {matches.map((m) => (
-                <option key={m.id} value={m.id} title={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="model-info">
-            <strong>{active}</strong>
-            {current?.description && <p>{current.description}</p>}
-            <small>
-              {tr(
-                "测试只发送简短消息，可能消耗额度。目录中的非内置模型保存前会自动测试。",
-                "Tests send a short prompt and may incur charges. Additional models are tested before saving.",
-              )}
-            </small>
-            <div className="model-tools">
+          <div
+            className="model-field"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) dismiss();
+            }}
+            onKeyDown={(e) => {
+              if (open && e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                dismiss();
+                trigger.current?.focus();
+              }
+            }}
+          >
+            <div className="setting-actions">
+              <label htmlFor="model-trigger">{t("模型名称")}</label>
               <button
                 type="button"
-                onClick={() =>
-                  run(async () => {
-                    report("");
-                    try {
-                      const r = await (
-                        await request("/library/provider/test", {
-                          workersModel: selected,
-                        })
-                      ).json();
-                      report(
-                        tr("连接成功", "Connected") +
-                          " · " +
-                          r.elapsedMs +
-                          " ms",
-                      );
-                      return tr(
-                        "测试完成，未修改配置",
-                        "Tested without saving",
-                      );
-                    } catch {
-                      report(tr("连接失败", "Connection failed"));
-                      throw Error(
-                        tr(
-                          "模型未响应或不支持对话，请换一个模型重试。",
-                          "No chat response. Try another model.",
-                        ),
-                      );
-                    }
-                  })
-                }
+                className="refresh-models"
+                disabled={catalog.isFetching}
+                onClick={() => catalog.refetch()}
               >
-                {tr("测试连接", "Test connection")}
+                <RefreshCw size={14} />
+                {catalog.isFetching
+                  ? tr("正在获取模型…", "Loading models…")
+                  : tr("刷新列表", "Refresh list")}
               </button>
-              <span aria-live="polite">{result}</span>
             </div>
+            <button
+              type="button"
+              id="model-trigger"
+              ref={trigger}
+              value={selected}
+              aria-expanded={open}
+              onClick={() => (open ? dismiss() : setOpen(true))}
+            >
+              <span>
+                {!selected && t("跟随部署默认值") + (active ? " · " : "")}
+                {current?.name || active}
+              </span>
+              <ChevronsUpDown size={16} />
+            </button>
+            {open && (
+              <div className="model-menu">
+                <div className="model-search">
+                  <Search size={16} />
+                  <input
+                    autoFocus
+                    type="search"
+                    role="combobox"
+                    aria-label={t("模型名称")}
+                    aria-controls="model-list"
+                    aria-expanded="true"
+                    aria-activedescendant={
+                      choices[cursor] ? "model-" + cursor : undefined
+                    }
+                    placeholder={tr(
+                      "搜索名称、厂商或模型 ID",
+                      "Search model or publisher",
+                    )}
+                    value={search}
+                    onChange={(e) => {
+                      filter(e.target.value);
+                      highlight(0);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (choices[cursor]) pick(choices[cursor].id);
+                      }
+                      if (
+                        choices.length &&
+                        (e.key === "ArrowDown" || e.key === "ArrowUp")
+                      ) {
+                        e.preventDefault();
+                        highlight(
+                          (cursor +
+                            (e.key === "ArrowDown" ? 1 : -1) +
+                            choices.length) %
+                            choices.length,
+                        );
+                      }
+                    }}
+                  />
+                </div>
+                <div role="listbox" id="model-list" aria-label={t("模型名称")}>
+                  {choices.map(({ id, name }, i) => (
+                    <button
+                      key={id}
+                      id={"model-" + i}
+                      type="button"
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={selected === id}
+                      className={i === cursor ? "highlight" : ""}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => pick(id)}
+                    >
+                      <span>
+                        {name}
+                        <small>{id || saved.defaultModel}</small>
+                      </span>
+                      {selected === id && <Check size={16} />}
+                    </button>
+                  ))}
+                  {!choices.length && (
+                    <p role="status">
+                      {tr("没有匹配的模型", "No matching models")}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
+          {!catalog.isFetching && (!catalog.data?.live || catalog.isError) && (
+            <small>
+              {tr(
+                "在线目录不可用，显示缓存或内置模型",
+                "Catalog unavailable, showing cached or built-in models",
+              )}
+            </small>
+          )}
+          <details className="model-description">
+            <summary>{tr("模型详情", "Model details")}</summary>
+            {active && <p>{active}</p>}
+            {current?.description && <p>{current.description}</p>}
+          </details>
+          <small className="model-notice">
+            {tr(
+              "测试会发送简短消息，可能消耗额度。非内置模型保存前会自动测试。",
+              "Tests send a short prompt and may incur charges. Additional models are tested before saving.",
+            )}
+          </small>
+
           {canFallback && (
             <label>
               {tr("失败时使用部署默认模型", "Retry with deployment default")}
@@ -281,23 +339,60 @@ export function Provider({
           </label>
         </>
       )}
-      <button className="primary">
-        {enabled ? t("测试并保存") : t("保存修改")}
-      </button>
-      {saved.configured && (
-        <button
-          type="button"
-          onClick={() => {
-            if (confirm(t("删除已保存密钥并恢复 Workers AI？")))
-              void run(async () => {
-                await api("/library/provider", undefined, "DELETE");
-                await refresh();
-              });
-          }}
-        >
-          {t("删除密钥")}
+      <div className="provider-actions">
+        {!enabled && (
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                run(async () => {
+                  report("");
+                  try {
+                    const r = await (
+                      await request("/library/provider/test", {
+                        workersModel: selected,
+                      })
+                    ).json();
+                    report(
+                      tr("连接成功", "Connected") + " · " + r.elapsedMs + " ms",
+                    );
+                    return tr("测试完成，未修改配置", "Tested without saving");
+                  } catch {
+                    report(tr("连接失败", "Connection failed"));
+                    throw Error(
+                      tr(
+                        "模型未响应或不支持对话，请换一个模型重试。",
+                        "No chat response. Try another model.",
+                      ),
+                    );
+                  }
+                })
+              }
+            >
+              <PlugZap size={16} />
+              {tr("测试连接", "Test connection")}
+            </button>
+            <span aria-live="polite">{result}</span>
+          </>
+        )}
+        <button className="primary">
+          {enabled ? t("测试并保存") : t("保存修改")}
         </button>
-      )}
+        {saved.configured && (
+          <button
+            type="button"
+            onClick={() => {
+              if (confirm(t("删除已保存密钥并恢复 Workers AI？")))
+                void run(async () => {
+                  await api("/library/provider", undefined, "DELETE");
+                  await refresh();
+                });
+            }}
+          >
+            {t("删除密钥")}
+          </button>
+        )}
+      </div>
     </form>
   );
 }

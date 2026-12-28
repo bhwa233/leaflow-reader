@@ -1272,29 +1272,6 @@ dialog:has(.offline-panel) .panel {
   justify-content: center;
   border: 1px solid var(--line);
 }
-.offline-panel [role="switch"] {
-  appearance: none;
-  width: 32px;
-  height: 18px;
-  border-radius: 16px;
-  background: var(--muted);
-  padding: 3px;
-  cursor: pointer;
-}
-.offline-panel [role="switch"]::after {
-  content: "";
-  display: block;
-  width: 12px;
-  height: 12px;
-  background: var(--paper);
-  border-radius: 50%;
-}
-.offline-panel [role="switch"]:checked {
-  background: var(--ink);
-}
-.offline-panel [role="switch"]:checked::after {
-  transform: translateX(14px);
-}
 .offline-indicator {
   font-size: 12px;
   color: var(--muted);
@@ -1408,28 +1385,4 @@ dialog:has(.offline-panel) .panel {
     grid-row: 2;
     grid-column: 1/4;
   }
-}
-.model-tools {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.model-tools input {
-  flex: 1;
-  min-width: 140px;
-}
-.model-info {
-  background: var(--fog);
-  padding: 14px;
-  border-radius: 10px;
-  overflow-wrap: anywhere;
-  margin: 12px 0;
-}
-.model-info p,
-.model-info small {
-  line-height: 1.6;
-}
-.model-info .model-tools {
-  margin-top: 10px;
 }

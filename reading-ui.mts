@@ -412,13 +412,19 @@ try {
   await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "模型与服务" }).click();
   const workersId = "@cf/zai-org/glm-4.7-flash";
+  await p.locator("#model-trigger").click();
+  await p.getByRole("combobox", { name: "模型名称" }).fill("no-match-test");
+  await p.getByText("没有匹配的模型").waitFor();
+  await p.keyboard.press("Escape");
+  await p.locator("#model-trigger").click();
   await p.getByPlaceholder("搜索名称、厂商或模型 ID").fill("glm");
-  await p.getByLabel("模型名称").selectOption(workersId);
+  assert.equal(await p.locator("#model-list [role=option]").count(), 1);
+  await p.getByRole("option", { name: /GLM 4.7/ }).click();
   await p.getByRole("button", { name: "测试连接", exact: true }).click();
   await p.getByText("连接失败", { exact: true }).waitFor({ timeout: 6000 });
   await p.getByRole("button", { name: "保存修改" }).click();
   await p.getByText("已保存 Workers AI 模型").waitFor();
-  await p.getByLabel("服务商").selectOption("custom");
+  await p.getByRole("radio", { name: "OpenAI 兼容接口" }).check();
   await p.getByLabel("接口地址").fill("https://example.org/v1");
   await p.getByLabel("模型名称").fill("test-model");
   await p.getByLabel("API Key").fill("mock-provider-token");
@@ -440,8 +446,13 @@ try {
   await p
     .getByRole("button", { name: "删除密钥" })
     .waitFor({ state: "detached" });
-  assert.equal(await p.getByLabel("服务商").inputValue(), "cf");
-  assert.equal(await p.getByLabel("模型名称").inputValue(), workersId);
+  assert.ok(
+    await p.getByRole("radio", { name: "Cloudflare Workers AI" }).isChecked(),
+  );
+  assert.equal(
+    await p.locator("#model-trigger").getAttribute("value"),
+    workersId,
+  );
   console.log("PASS private provider setup, persistence and removal");
   await p.getByRole("button", { name: "订阅管理" }).click();
   await p.getByRole("button", { name: "管理订阅源" }).click();
@@ -450,7 +461,10 @@ try {
   await p.getByLabel("RSSHub", { exact: true }).waitFor();
   await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "阅读偏好" }).click();
-  await p.locator('select[name="interfaceSize"]').selectOption("large");
+  await p
+    .getByRole("radiogroup", { name: "界面字号" })
+    .getByRole("radio", { name: "大", exact: true })
+    .click();
   await p.locator('select[name="oldest"]').selectOption("1");
   await p.locator(".settings-status").filter({ hasText: "已完成" }).waitFor();
   await p.keyboard.press("Escape");

@@ -1,3 +1,4 @@
+import { SettingChoice } from "./SettingChoice";
 import { exportData } from "./exportData";
 import { Automation, autoTab, useAutomation } from "./Automation";
 import { FontPicker } from "./Fonts";
@@ -273,33 +274,26 @@ export function Settings({
               onChange={(readerFontFamily) => updateFont({ readerFontFamily })}
             />
           </label>
-          <label>
-            {t("主题")}
-            <select
-              value={p.theme}
-              onChange={(e) => updateFont({ theme: e.target.value })}
-            >
-              <option value="system">{t("跟随系统")}</option>
-              <option value="light">{t("浅色")}</option>
-              <option value="dark">{t("深色")}</option>
-            </select>
-          </label>
-          <label>
-            {tr("界面字号", "Interface size")}
-            <select
-              name="interfaceSize"
-              value={p.interfaceSize ?? "standard"}
-              onChange={(e) =>
-                updateFont({
-                  interfaceSize: e.target.value as Prefs["interfaceSize"],
-                })
-              }
-            >
-              <option value="small">{tr("小", "Small")}</option>
-              <option value="standard">{tr("标准", "Standard")}</option>
-              <option value="large">{tr("大", "Large")}</option>
-            </select>
-          </label>
+          <SettingChoice
+            label={t("主题")}
+            value={p.theme}
+            options={[
+              ["system", t("跟随系统")],
+              ["light", t("浅色")],
+              ["dark", t("深色")],
+            ]}
+            onChange={(theme) => updateFont({ theme })}
+          />
+          <SettingChoice<NonNullable<Prefs["interfaceSize"]>>
+            label={tr("界面字号", "Interface size")}
+            value={p.interfaceSize ?? "standard"}
+            options={[
+              ["small", tr("小", "Small")],
+              ["standard", tr("标准", "Standard")],
+              ["large", tr("大", "Large")],
+            ]}
+            onChange={(interfaceSize) => updateFont({ interfaceSize })}
+          />
         </>
       ),
     },
@@ -472,8 +466,8 @@ export function Settings({
       name: tr("模型与服务", "Models & providers"),
       icon: Bot,
       description: tr(
-        "选择摘要和翻译共用的 AI 模型，测试后可保存配置。",
-        "Choose a shared AI model for summaries and translations.",
+        "摘要、翻译和自动分类共用此模型。",
+        "One model for summaries, translation and automatic tagging.",
       ),
       body: <Provider run={run} />,
     },
@@ -497,11 +491,20 @@ export function Settings({
               value={p.actionLanguage}
               onChange={(e) => patch("ai", { actionLanguage: e.target.value })}
             >
-              {["zh-CN", "zh-TW", "en", "ja", "ko", "fr", "de", "es"].map(
-                (s) => (
-                  <option key={s}>{s}</option>
-                ),
-              )}
+              {Object.entries({
+                "zh-CN": "简体中文",
+                "zh-TW": "繁體中文",
+                en: "English",
+                ja: "日本語",
+                ko: "한국어",
+                fr: "Français",
+                de: "Deutsch",
+                es: "Español",
+              }).map(([s, language]) => (
+                <option key={s} value={s}>
+                  {language}
+                </option>
+              ))}
             </select>
           </label>
         </>
@@ -513,38 +516,42 @@ export function Settings({
       icon: Database,
       body: (
         <>
-          <a href="/subscriptions/export" download>
-            {t("导出 OPML")}
-          </a>
-          <label>
-            {t("导入 OPML")}
-            <input
-              type="file"
-              accept=".opml,.xml"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file)
-                  run(async () => {
-                    const form = new FormData();
-                    form.append("file", file);
-                    const { data: d } = await api(
-                      "/subscriptions/import",
-                      form,
-                    );
-                    changed();
-                    return (
-                      t("已导入 ") +
-                      d.successfulItems.length +
-                      t("，重复 ") +
-                      d.conflictItems.length +
-                      t("，失败 ") +
-                      d.parsedErrorItems.length
-                    );
-                  });
-              }}
-            />
-          </label>
-          <div className="feed-actions">
+          <div className="backup-group">
+            <span>{tr("订阅源", "Feeds")}</span>
+            <a href="/subscriptions/export" download>
+              {t("导出 OPML")}
+            </a>
+            <label className="upload-action">
+              {t("导入 OPML")}
+              <input
+                type="file"
+                accept=".opml,.xml"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file)
+                    run(async () => {
+                      const form = new FormData();
+                      form.append("file", file);
+                      const { data: d } = await api(
+                        "/subscriptions/import",
+                        form,
+                      );
+                      changed();
+                      return (
+                        t("已导入 ") +
+                        d.successfulItems.length +
+                        t("，重复 ") +
+                        d.conflictItems.length +
+                        t("，失败 ") +
+                        d.parsedErrorItems.length
+                      );
+                    });
+                }}
+              />
+            </label>
+          </div>
+          <div className="backup-group">
+            <span>{tr("文章", "Articles")}</span>
             <button onClick={() => run(() => exportData("csv"))}>
               {tr("导出文章 CSV", "Export articles CSV")}
             </button>
@@ -552,22 +559,26 @@ export function Settings({
               {tr("导出 Markdown", "Export Markdown")}
             </button>
           </div>
-          <button onClick={() => run(() => exportData("json"))}>
-            {t("下载 JSON 备份")}
-          </button>
+          <div className="backup-group">
+            <span>{tr("完整备份", "Full backup")}</span>
+            <button onClick={() => run(() => exportData("json"))}>
+              {t("下载 JSON 备份")}
+            </button>
+            <label className="upload-action">
+              {t("合并备份")}
+              <input
+                type="file"
+                accept=".json"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) run(() => restore(file));
+                }}
+              />
+            </label>
+          </div>
           <small>{t("备份含文章及可能携带密钥的订阅地址，请妥善保管。")}</small>
-          <label>
-            {t("合并备份")}
-            <input
-              type="file"
-              accept=".json"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) run(() => restore(file));
-              }}
-            />
-          </label>
           <button
+            className="danger"
             onClick={() =>
               run(async () => {
                 if (confirm(t("清空阅读历史和进度？"))) {

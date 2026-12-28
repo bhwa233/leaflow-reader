@@ -1,8 +1,14 @@
 .settings-center {
-  --tint: light-dark(#2563cb, #79afff);
-  --surface: light-dark(#f7f8fa, #1c1c1c);
-  --rail: light-dark(#fafafa, #0b0b0b);
-  --chosen: light-dark(#e8effb, #19212d);
+  --tint: light-dark(#08776e, #5eead4);
+  --surface: light-dark(#f4f7f7, #282a2c);
+  --rail: light-dark(#f0f5f5, #1a1c1e);
+  --chosen: light-dark(#d7f3ed, #153d3b);
+  --paper: light-dark(#f8fafa, #121416);
+  --card: light-dark(#fff, #1e2022);
+  --line: light-dark(#dfe6e6, #34383b);
+  --muted: light-dark(#5a686a, #a7b3b4);
+  --action: light-dark(#08776e, #14b8a6);
+  background: var(--paper);
   width: min(960px, 96vw);
   height: min(85dvh, 820px);
   max-width: 100vw;
@@ -54,7 +60,7 @@
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 0 7px;
-  min-height: 35px;
+  min-height: 34px;
   gap: 6px;
   background: var(--paper);
   color: var(--muted);
@@ -113,12 +119,12 @@
 .settings-results button {
   width: 100%;
   font-size: calc(13px + var(--delta));
-  padding: 7px 10px;
+  padding: 6px 10px;
   color: color-mix(in srgb, var(--ink) 82%, transparent);
   text-align: left;
 }
 .settings-nav button {
-  min-height: 35px;
+  min-height: 34px;
   white-space: normal;
 }
 .settings-nav svg {
@@ -126,7 +132,7 @@
 }
 .settings-nav button[aria-current] {
   background: var(--chosen);
-  color: var(--ink);
+  color: var(--tint);
   font-weight: 600;
 }
 .settings-nav button[aria-current] svg {
@@ -162,15 +168,17 @@
   overflow: visible;
 }
 .settings-content section {
-  padding: 26px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 24px 0 0;
 }
 .settings-content section:last-child {
   border: 0;
   min-height: min(85dvh, 820px);
 }
 .settings-center h2 {
-  font-size: calc(16px + var(--delta));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: calc(18px + var(--delta));
   margin: 0 32px 10px 0;
   line-height: 1.45;
 }
@@ -180,16 +188,16 @@
   color: var(--muted);
 }
 .settings-content .setting-description {
-  margin: -5px 0 12px;
+  margin: -4px 0 13px;
 }
 .settings-content label {
-  min-height: 44px;
+  min-height: 50px;
   border: 0;
   padding: 5px 0;
 }
 .settings-content :is(button, select),
 .settings-detail button {
-  padding: 5px 10px;
+  padding: 6px 12px;
   border: 1px solid var(--line);
   background: var(--surface);
   font-size: calc(13px + var(--delta));
@@ -201,8 +209,10 @@
 }
 .settings-content button.primary,
 .settings-detail button.primary {
-  background: var(--accent);
-  color: var(--paper);
+  background: var(--action);
+  color: light-dark(white, #042c28);
+  border-color: transparent;
+  font-weight: 600;
   margin: 9px 6px 0 0;
 }
 .settings-content button:hover,
@@ -229,7 +239,7 @@
   border-radius: 100%;
 }
 .settings-content input[type="checkbox"]:checked {
-  background: light-dark(#2874df, #397ee4);
+  background: var(--action);
 }
 .settings-content input[type="checkbox"]:checked::before {
   transform: translateX(14px);
@@ -261,7 +271,6 @@
 .password-box[open] summary:before {
   transform: rotate(90deg);
 }
-.settings-content .model-info,
 .password-box[open],
 .settings-content code {
   display: block;
@@ -357,7 +366,7 @@
     padding: 0 19px;
   }
   .settings-content section {
-    padding: 22px 0;
+    padding: 20px 0 0;
   }
   .settings-content section:last-child {
     min-height: calc(100dvh - 96px);
@@ -369,5 +378,289 @@
   .settings-content select,
   .settings-nav button {
     min-height: 40px;
+  }
+}
+
+.model-field {
+  position: relative;
+}
+.settings-content .refresh-models {
+  background: none;
+  border: 0;
+  color: var(--tint);
+  padding-inline: 4px;
+  gap: 5px;
+}
+#model-trigger,
+#model-list button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 9px 12px;
+}
+#model-trigger[aria-expanded="true"] {
+  border-color: var(--tint);
+}
+.model-menu {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto;
+  z-index: 2;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 36px #0003;
+  background: var(--paper);
+  overflow: hidden;
+}
+.model-search {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.settings-content .model-search input[type="search"] {
+  margin: 0;
+  background: none;
+  color: var(--ink);
+  border: 0;
+  outline: none;
+  padding-block: 12px;
+}
+#model-list {
+  max-height: min(32dvh, 240px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+}
+#model-list button {
+  border: 0;
+  background: none;
+}
+#model-list small {
+  display: block;
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+}
+#model-list .highlight,
+#model-list button:hover {
+  background: var(--surface);
+}
+#model-list [aria-selected="true"] {
+  color: var(--tint);
+  background: var(--chosen);
+}
+#model-list p {
+  text-align: center;
+}
+.model-description {
+  margin: 10px 0;
+  color: var(--muted);
+}
+.model-description summary {
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+  display: list-item;
+}
+.provider-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.settings-content .provider-actions .primary {
+  margin: 0 0 0 auto;
+}
+.provider-actions span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.settings-center h2 svg,
+.settings-card a {
+  color: var(--tint);
+}
+.settings-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 18px;
+}
+.settings-card > :is(.setting-actions, form:only-child) {
+  padding-block: 5px;
+}
+.settings-card > label + label,
+.settings-card .choice-row:not(:first-child),
+.settings-card .offline-panel label + label,
+.model-field {
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.settings-card input[type="range"],
+.settings-card select {
+  width: min(210px, 54%);
+}
+.settings-card progress {
+  accent-color: var(--action);
+}
+.settings-card .setting-actions {
+  gap: 12px;
+}
+.settings-card .feed-actions,
+.settings-card .offline-panel .flex {
+  flex-wrap: wrap;
+}
+.settings-card > small {
+  display: block;
+  margin-block: 8px;
+}
+.settings-card .password-box {
+  margin: 4px 0;
+}
+.settings-center :focus-visible {
+  outline-color: var(--tint);
+}
+.settings-nav button {
+  border-radius: 8px;
+}
+.settings-nav small {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.settings-nav button:hover,
+.settings-results .on {
+  background: var(--chosen);
+}
+.settings-detail {
+  background: var(--paper);
+}
+.settings-detail fieldset {
+  background: var(--card);
+}
+.settings-detail :is(select, input) {
+  accent-color: var(--action);
+}
+.choice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  flex-wrap: wrap;
+}
+.choice-row [role="radiogroup"] {
+  display: flex;
+  gap: 3px;
+  border-radius: 9px;
+  padding: 3px;
+  background: var(--surface);
+  max-width: 100%;
+}
+.settings-content .choice-row label {
+  cursor: pointer;
+  position: relative;
+  padding: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.settings-content .choice-row input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.choice-row label span {
+  color: var(--muted);
+  text-align: center;
+  flex: 1;
+  padding: 5px 14px;
+  border-radius: 7px;
+  font-size: calc(13px + var(--delta));
+}
+.choice-row input:checked + span {
+  color: var(--tint);
+  background: var(--card);
+  box-shadow: 0 1px 3px #0002;
+  font-weight: 600;
+}
+.choice-row input:focus-visible + span {
+  outline: 2px solid var(--tint);
+}
+@media (max-width: 750px) {
+  .settings-content > fieldset {
+    padding-inline: 14px;
+  }
+  .settings-card {
+    padding: 8px 12px;
+  }
+  .choice-row label span {
+    padding: 8px;
+  }
+  .choice-row [role="radiogroup"] {
+    flex: 1 1 100%;
+  }
+  .settings-card .setting-actions {
+    flex-wrap: wrap;
+  }
+  .settings-card select {
+    min-width: 0;
+  }
+}
+.settings-content .model-notice {
+  display: block;
+  margin: 8px 0;
+}
+.backup-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.backup-group > span {
+  margin-right: auto;
+}
+.settings-content .backup-group :is(a, label) {
+  position: relative;
+  cursor: pointer;
+  min-height: 0;
+  display: flex;
+  text-decoration: none;
+  color: var(--ink);
+  font-size: calc(13px + var(--delta));
+  border-radius: 7px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.settings-content .backup-group :is(a, label):hover {
+  border-color: var(--muted);
+}
+.settings-content .upload-action input[type="file"] {
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+  max-width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.upload-action:focus-within {
+  outline: 2px solid var(--tint);
+}
+.settings-content button.danger {
+  color: light-dark(#b23232, #ff9898);
+  margin-block: 8px;
+}
+@media (max-width: 540px) {
+  .backup-group > span {
+    width: 100%;
   }
 }

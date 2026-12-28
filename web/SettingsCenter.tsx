@@ -24,7 +24,7 @@ function findSettings(root: HTMLElement | null, query: string) {
   for (const block of root.querySelectorAll<HTMLElement>("[data-section]")) {
     const section = block.dataset.section!;
     for (const el of block.querySelectorAll<HTMLElement>(
-      "h2,label,summary,button,a,input[placeholder]",
+      "h2,.choice-row > span,label,summary,button,a,input[placeholder]",
     )) {
       const title =
         el instanceof HTMLInputElement
@@ -114,7 +114,7 @@ export function SettingsCenter({
       el.focus({ preventScroll: true });
       el.animate(
         [
-          { backgroundColor: "rgba(80,150,250,.3)" },
+          { backgroundColor: "rgba(20,184,166,.22)" },
           { backgroundColor: "transparent" },
         ],
         { duration: 1500 },
@@ -284,13 +284,16 @@ export function SettingsCenter({
           }}
         >
           <fieldset disabled={busy}>
-            {sections.map(({ name, description, body }) => (
+            {sections.map(({ name, description, body, icon: Icon }) => (
               <section data-section={name} key={name}>
-                <h2>{name}</h2>
+                <h2>
+                  <Icon size={18} />
+                  {name}
+                </h2>
                 {description && (
                   <p className="setting-description">{description}</p>
                 )}
-                {body}
+                <div className="settings-card">{body}</div>
               </section>
             ))}
           </fieldset>
