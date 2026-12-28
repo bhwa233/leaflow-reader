@@ -1,3 +1,4 @@
+import { FeedIcon } from "./FeedIcon";
 import { syncMinutes } from "./syncInterval";
 import "./register";
 import { fontFamily, useWebFont } from "./Fonts";
@@ -109,22 +110,6 @@ const nav = [
   ["stars", t("收藏"), Bookmark, t("收藏")],
   ["history", t("阅读历史"), History, t("历史")],
 ] as const;
-function Icon({ f }: { f: Feed["feeds"] }) {
-  const [bad, set] = useState(false);
-  const url = URL.parse(f.siteUrl || f.url);
-  return bad || !url ? (
-    <Rss />
-  ) : (
-    <img
-      loading="lazy"
-      width="16"
-      height="16"
-      alt=""
-      onError={() => set(true)}
-      src={"/site-icon?domain=" + encodeURIComponent(url.hostname)}
-    />
-  );
-}
 function timelineItems(rows: Row[]): Item[] {
   return rows.map((row) => ({
     row,
@@ -1633,7 +1618,7 @@ function App() {
                     aria-current={scope === f.feedId ? "page" : undefined}
                     onClick={() => change(f.feedId)}
                   >
-                    <Icon f={f.feeds} />
+                    <FeedIcon f={f.feeds} />
                     {f.feeds.errorMessage && (
                       <span aria-label={tr("更新异常", "Refresh failed")}>
                         ⚠
@@ -1912,7 +1897,11 @@ function App() {
                       {i.row && !i.row.read && <b />}
                     </small>
                     <span className="headline" title={i.title ?? undefined}>
-                      {source ? <Icon key={source.url} f={source} /> : <Rss />}
+                      {source ? (
+                        <FeedIcon key={source.url} f={source} />
+                      ) : (
+                        <Rss />
+                      )}
                       {highlight(i.title || t("无标题"), keyword)}
                     </span>
                     {mode !== "compact" && hasExcerpt(i) && (

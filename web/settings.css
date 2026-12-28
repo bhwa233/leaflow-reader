@@ -642,7 +642,7 @@
 .settings-content .backup-group :is(a, label):hover {
   border-color: var(--muted);
 }
-.settings-content .upload-action input[type="file"] {
+:is(.settings-content, .feed-shortcuts) .upload-action input[type="file"] {
   inset: 0;
   opacity: 0;
   position: absolute;
@@ -662,5 +662,635 @@
 @media (max-width: 540px) {
   .backup-group > span {
     width: 100%;
+  }
+}
+
+.feed-page {
+  padding: 0;
+  min-height: 0;
+  background: var(--card);
+  position: relative;
+  overflow: hidden;
+}
+.feed-page button {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.feed-page :is(input, select) {
+  accent-color: var(--action);
+}
+.feed-page button.primary {
+  color: light-dark(white, #042c28);
+  background: var(--action);
+}
+.feed-page button:hover {
+  border-color: var(--muted);
+}
+.settings-center:has(.feed-page) {
+  width: min(1040px, 96vw);
+}
+.feed-manager {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 22px 24px 10px;
+}
+.feed-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: 34px;
+  justify-content: space-between;
+}
+.feed-heading h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.feed-heading small {
+  font-weight: 500;
+  font-size: 13px;
+  background: var(--surface);
+  border-radius: 6px;
+  padding: 1px 7px;
+}
+.feed-source {
+  display: flex;
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 3px;
+}
+.feed-manager .feed-source button {
+  border: none;
+  min-height: 27px;
+  padding: 3px 12px;
+  background: none;
+  color: var(--muted);
+}
+.feed-source button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--tint);
+  box-shadow: 0 1px 3px #0002;
+  font-weight: 600;
+}
+.feed-filters button[aria-expanded="true"] {
+  color: var(--tint);
+  background: var(--chosen);
+}
+.feed-manager {
+  --error: light-dark(#b63535, #ff9d97);
+  font-size: calc(14px + var(--delta));
+}
+.feed-manager :is(button, input, select) {
+  font-size: calc(13px + var(--delta));
+}
+.feed-manager :is(button, select) {
+  min-height: 35px;
+  gap: 6px;
+  justify-content: center;
+}
+.feed-manager button.primary {
+  margin: 0;
+}
+.feed-manager label {
+  padding: 0;
+  min-height: 0;
+  border: none;
+}
+.feed-manager :is(button, summary) svg {
+  width: 16px;
+  height: 16px;
+}
+.feed-manager input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+}
+.feed-manager input:not([type="checkbox"], [type="range"]),
+.feed-manager select {
+  margin: 0;
+  background: var(--card);
+}
+.feed-filters,
+.feed-tools,
+.feed-bulk,
+.feed-inline,
+.feed-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.feed-filters {
+  padding: 15px 0;
+}
+.feed-filters select {
+  width: 20%;
+}
+.feed-filters :is(button, select) {
+  min-height: 38px;
+}
+.feed-filters button[aria-pressed="true"] {
+  background: var(--chosen);
+  border-color: var(--action);
+  color: var(--tint);
+}
+.feed-filters button span {
+  font-variant-numeric: tabular-nums;
+}
+.feed-search {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  padding-left: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+.feed-search:focus-within {
+  border-color: var(--tint);
+}
+.feed-manager .feed-search input[type="search"] {
+  background: none;
+  outline: 0;
+  border: none;
+  color: var(--ink);
+  height: 36px;
+}
+.feed-tools {
+  flex-wrap: wrap;
+  align-items: start;
+  margin-bottom: 16px;
+}
+.feed-tools .hub {
+  flex: 1 1 40%;
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0 14px;
+  margin: 0;
+  font-size: 13px;
+}
+.feed-tools .hub[open] {
+  flex-basis: 100%;
+  padding-bottom: 14px;
+}
+.feed-manager summary {
+  padding: 12px 0;
+  list-style: none;
+}
+.feed-manager summary:hover {
+  background: none;
+  color: var(--tint);
+}
+.feed-manager summary::-webkit-details-marker {
+  display: none;
+}
+.feed-manager summary > svg:first-child {
+  color: var(--tint);
+}
+.feed-manager .disclosure {
+  margin-left: auto;
+  color: var(--muted);
+}
+.feed-manager details[open] > summary .disclosure {
+  transform: rotate(180deg);
+}
+.feed-tools small {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.feed-manager .schedule {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.feed-manager .schedule button,
+.feed-manager .schedule small {
+  grid-column: 1/-1;
+  margin: 0;
+  justify-self: start;
+}
+.feed-manager .schedule select {
+  width: 100%;
+}
+.feed-manager .schedule > input {
+  grid-column: span 2;
+}
+
+.feed-scroll {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  min-height: 90px;
+}
+.feed-columns {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 14% 17% 12% 11% 24px;
+  gap: 6px;
+  align-items: center;
+  padding: 0 4px;
+}
+.feed-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--card);
+}
+.feed-header button {
+  background: none;
+  border: 0;
+  padding: 0;
+  justify-content: start;
+  gap: 3px;
+  min-height: 34px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.feed-header button:hover,
+.feed-header button[aria-pressed="true"] {
+  color: var(--ink);
+}
+.feed-header button svg {
+  width: 13px;
+}
+
+.feed-header .mobile-sort {
+  display: none;
+}
+.feed-row {
+  position: relative;
+  scroll-margin-top: 44px;
+  border-radius: 6px;
+}
+.feed-row:hover,
+.feed-row:has(> details[open]) {
+  background: var(--surface);
+}
+.feed-row:has(.feed-columns input:checked) {
+  background: var(--chosen);
+}
+.feed-row label.feed-columns {
+  padding: 0 4px;
+  min-height: 40px;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.feed-identity {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--ink);
+}
+.feed-identity > img {
+  flex: none;
+  border-radius: 4px;
+}
+.feed-identity > svg {
+  color: var(--muted);
+}
+.feed-name {
+  min-width: 0;
+}
+.feed-name strong,
+.feed-name small,
+.feed-group {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.feed-name strong {
+  font-size: calc(13px + var(--delta));
+  font-weight: 500;
+}
+.feed-name small {
+  font-size: 11px;
+}
+.feed-row:has(.feed-state.error) strong {
+  color: var(--error);
+}
+.feed-created,
+.feed-interval {
+  font-variant-numeric: tabular-nums;
+}
+.hub-badge {
+  flex: none;
+  white-space: nowrap;
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: light-dark(#fff2e6, #39271e);
+  color: light-dark(#ae540d, #fdb47d);
+}
+.feed-state {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.feed-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.feed-state.ok {
+  color: var(--tint);
+}
+.feed-state.error,
+.feed-error,
+.feed-bulk .remove-feed {
+  color: var(--error);
+}
+.feed-row > details > summary {
+  position: absolute;
+  top: 5px;
+  right: 0;
+  width: 30px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 6px;
+}
+.feed-row > details:not([open]) > summary > svg:first-child {
+  color: var(--muted);
+}
+.feed-row > details > summary:hover {
+  background: var(--line);
+}
+.feed-editor {
+  padding: 8px 15px 14px 32px;
+}
+.feed-empty {
+  padding: 42px 0;
+  text-align: center;
+  color: var(--muted);
+}
+.feed-empty button {
+  margin: auto;
+}
+.feed-selection {
+  flex: none;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px auto 0;
+  z-index: 1;
+  background: var(--card);
+  box-shadow: 0 5px 24px #0002;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 7px 16px;
+}
+.feed-bulk {
+  font-size: 13px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.feed-bulk span {
+  margin-right: 8px;
+}
+.feed-bulk button {
+  border: none;
+  background: none;
+  padding: 4px;
+  color: var(--tint);
+}
+.feed-bulk button:hover {
+  background: var(--surface);
+}
+.feed-inline {
+  padding: 10px 0;
+}
+.feed-inline input {
+  flex: 1;
+}
+.feed-health {
+  color: var(--muted);
+  font-size: 13px;
+}
+.feed-health small {
+  font-size: 12px;
+}
+.feed-url {
+  overflow-wrap: anywhere;
+}
+.feed-error {
+  margin-bottom: 5px;
+  gap: 6px;
+}
+.feed-manager .feed-actions {
+  gap: 8px;
+  margin: 10px 0;
+}
+.feed-fields {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr auto;
+  align-items: end;
+  gap: 12px;
+  margin: 14px 0;
+}
+.feed-fields label,
+.schedule label {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+}
+.feed-reading {
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.feed-reading > summary {
+  padding-bottom: 2px;
+}
+.feed-reading .feed-rules {
+  padding: 12px 0 0;
+  gap: 12px 22px;
+}
+
+.feed-shortcuts {
+  display: flex;
+  gap: 10px;
+  flex-basis: 100%;
+}
+.feed-shortcuts :is(a, label) {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  margin: 0;
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--ink);
+}
+.feed-shortcuts :is(a, label):hover {
+  border-color: var(--muted);
+}
+.feed-shortcuts svg {
+  width: 15px;
+}
+@media (max-width: 900px) {
+  .feed-manager {
+    padding: 16px;
+  }
+  .feed-filters {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .feed-search {
+    flex-basis: 150px;
+  }
+  .feed-tools .hub {
+    flex-basis: 100%;
+  }
+  .feed-manager .schedule,
+  .feed-fields,
+  .feed-reading .feed-rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .feed-manager .schedule > input {
+    grid-column: auto;
+  }
+  .feed-row label.feed-columns,
+  .feed-header {
+    grid-template-columns: 20px minmax(0, 1fr) 16% 18% 14% 24px;
+  }
+  .sort-interval,
+  .feed-interval {
+    display: none;
+  }
+}
+@media (max-width: 750px) {
+  .settings-center:has(.feed-page) {
+    width: 100vw;
+  }
+  .feed-heading {
+    margin-right: 0;
+  }
+}
+@media (max-width: 610px) {
+  .feed-manager {
+    padding: 14px 12px;
+  }
+  .feed-heading h2 {
+    font-size: 17px;
+  }
+  .feed-filters {
+    padding: 9px 0;
+  }
+  .feed-filters button,
+  .feed-filters select {
+    flex: auto;
+    padding: 4px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .feed-filters select {
+    max-width: 32%;
+  }
+  .feed-search {
+    flex-basis: 100%;
+  }
+  .feed-header button:not(.mobile-sort),
+  .feed-created {
+    display: none;
+  }
+  .feed-header .mobile-sort {
+    display: flex;
+    width: auto;
+    justify-self: start;
+    border: none;
+    background: none;
+    padding: 0;
+  }
+  .feed-header {
+    grid-template-columns: 20px auto 1fr;
+  }
+  .feed-row label.feed-columns {
+    grid-template-columns: 20px minmax(0, 1fr) 22% 18% 24px;
+    min-height: 48px;
+    gap: 4px;
+  }
+  .feed-group {
+    font-size: 11px;
+  }
+  .feed-editor {
+    padding: 10px;
+  }
+  .feed-selection {
+    padding: 6px 10px;
+  }
+  .feed-bulk {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .feed-bulk span {
+    margin: 0;
+  }
+  .feed-bulk button {
+    font-size: 12px;
+  }
+  .feed-bulk button svg {
+    display: none;
+  }
+  .feed-name strong {
+    font-size: 13px;
+  }
+  .feed-identity {
+    gap: 5px;
+  }
+  .hub-badge {
+    font-size: 9px;
+  }
+}
+@media (hover: hover) and (min-width: 901px) {
+  .feed-row:not(:hover, :focus-within) > details:not([open]) > summary {
+    opacity: 0;
+  }
+}
+@media (max-width: 420px) {
+  .feed-heading {
+    margin: 0;
+    gap: 4px;
+  }
+  .feed-manager .feed-source button {
+    padding-inline: 7px;
+  }
+  .feed-heading h2 {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .feed-heading small {
+    padding-inline: 3px;
+  }
+}
+@media (max-height: 560px) {
+  .feed-page {
+    overflow: auto;
+  }
+  .feed-manager {
+    height: auto;
+  }
+  .feed-scroll {
+    overflow: visible;
   }
 }

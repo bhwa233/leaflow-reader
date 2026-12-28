@@ -177,7 +177,7 @@ export function library(app: App) {
     c.json({
       data: await all<FeedStatus>(
         c.env.DB,
-        "SELECT id,coalesce(alias,title) title,category,view,checked,last_success,fetch_url,failures,error,next FROM feeds WHERE active ORDER BY category,title",
+        "SELECT id,coalesce(alias,title) title,category,view,created,checked,last_success,fetch_url,failures,error,next FROM feeds WHERE active ORDER BY category,title",
       ),
     }),
   );

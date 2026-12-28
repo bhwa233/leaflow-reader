@@ -14,6 +14,8 @@ import { t } from "./i18n";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
+  Download,
+  Upload,
   Palette,
   Languages,
   UserRound,
@@ -133,6 +135,41 @@ export function Settings({
   const personal = tr("个人偏好", "Personal"),
     subscriptions = tr("订阅", "Subscriptions"),
     storage = tr("数据与存储", "Data & storage");
+  const opml = (
+    <>
+      <a href="/subscriptions/export" download>
+        <Download />
+        {t("导出 OPML")}
+      </a>
+      <label className="upload-action">
+        <Upload />
+        {t("导入 OPML")}
+        <input
+          type="file"
+          accept=".opml,.xml"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file)
+              run(async () => {
+                const form = new FormData();
+                form.append("file", file);
+                const { data: d } = await api("/subscriptions/import", form);
+                changed();
+                return (
+                  t("已导入 ") +
+                  d.successfulItems.length +
+                  t("，重复 ") +
+                  d.conflictItems.length +
+                  t("，失败 ") +
+                  d.parsedErrorItems.length
+                );
+              });
+          }}
+        />
+      </label>
+    </>
+  );
   const sections: Section[] = [
     {
       group: personal,
@@ -518,37 +555,7 @@ export function Settings({
         <>
           <div className="backup-group">
             <span>{tr("订阅源", "Feeds")}</span>
-            <a href="/subscriptions/export" download>
-              {t("导出 OPML")}
-            </a>
-            <label className="upload-action">
-              {t("导入 OPML")}
-              <input
-                type="file"
-                accept=".opml,.xml"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file)
-                    run(async () => {
-                      const form = new FormData();
-                      form.append("file", file);
-                      const { data: d } = await api(
-                        "/subscriptions/import",
-                        form,
-                      );
-                      changed();
-                      return (
-                        t("已导入 ") +
-                        d.successfulItems.length +
-                        t("，重复 ") +
-                        d.conflictItems.length +
-                        t("，失败 ") +
-                        d.parsedErrorItems.length
-                      );
-                    });
-                }}
-              />
-            </label>
+            {opml}
           </div>
           <div className="backup-group">
             <span>{tr("文章", "Articles")}</span>
@@ -695,6 +702,7 @@ export function Settings({
       busy={busy}
       note={note}
       editor={editor}
+      openFeeds={() => openEditor(t("订阅管理"))}
       back={() => {
         openEditor("");
         say("");
@@ -703,7 +711,7 @@ export function Settings({
       {editor === autoTab ? (
         <Automation {...{ feeds, run, changed }} />
       ) : (
-        <FeedManager {...{ feeds, changed, run }} />
+        <FeedManager {...{ feeds, changed, run, opml }} />
       )}
     </SettingsCenter>
   );

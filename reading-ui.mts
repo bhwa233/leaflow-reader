@@ -139,6 +139,7 @@ try {
   assert.equal(await arrow.getAttribute("aria-expanded"), "true");
   await p.locator(".feed-link").first().click({ button: "right" });
   await p.getByRole("menuitem", { name: "编辑订阅" }).click();
+  await p.locator(".feed-reading summary").first().click();
   await p.locator(".feed-rules").first().waitFor();
   await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "自动化", exact: true }).click();
@@ -455,11 +456,51 @@ try {
   );
   console.log("PASS private provider setup, persistence and removal");
   await p.getByRole("button", { name: "订阅管理" }).click();
-  await p.getByRole("button", { name: "管理订阅源" }).click();
+  await p.locator(".feed-header .sort-name").click();
+  await p.locator(".feed-header .sort-name .lucide-arrow-down").waitFor();
+  await p.getByRole("button", { name: "RSSHub", exact: true }).click();
+  await p.getByText("没有符合条件的订阅源").waitFor();
+  await p.getByText("清除筛选").click();
   await p.getByText("仅看异常", { exact: false }).waitFor();
+  const manager = p.locator(".feed-manager");
+  const searchFeeds = manager.getByLabel("搜索订阅源");
+  await searchFeeds.fill("EXAMPLE.org/rss");
+  await manager.getByLabel("筛选分组").selectOption({ label: "未分组" });
+  await manager.getByLabel("全选", { exact: true }).check();
+  await manager.getByRole("button", { name: "移动分组" }).click();
+  await manager.getByRole("button", { name: "确认移动" }).waitFor();
+  await searchFeeds.fill("no-feed-match");
+  await manager.getByText("没有符合条件的订阅源").waitFor();
+  await manager.getByText("清除筛选").click();
+  assert.equal(await manager.locator(".feed-row input:checked").count(), 0);
+  await manager.locator(".feed-row summary").first().click();
+  await manager.getByText("修复地址", { exact: true }).click();
+  assert.equal(
+    await manager.locator(".feed-inline input[type=url]").inputValue(),
+    "https://example.org/rss",
+  );
+  await manager.locator(".feed-row summary").first().click();
+  console.log(
+    "PASS subscription search, filtered selection, reset and repair form",
+  );
+  await manager.getByRole("button", { name: "管理工具" }).click();
   await p.locator(".hub summary").filter({ hasText: "RSSHub" }).click();
   await p.getByLabel("RSSHub", { exact: true }).waitFor();
-  await p.keyboard.press("Escape");
+  const shortcuts = p.locator(".feed-shortcuts");
+  assert.equal(
+    await shortcuts
+      .getByRole("link", { name: "导出 OPML" })
+      .getAttribute("href"),
+    "/subscriptions/export",
+  );
+  await p
+    .locator(".settings-nav")
+    .getByRole("button", { name: "添加订阅" })
+    .click();
+  await p
+    .locator(".settings-nav [aria-current]")
+    .filter({ hasText: "添加订阅" })
+    .waitFor();
   await p.getByRole("button", { name: "阅读偏好" }).click();
   await p
     .getByRole("radiogroup", { name: "界面字号" })

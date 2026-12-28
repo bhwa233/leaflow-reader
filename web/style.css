@@ -86,7 +86,6 @@ header a,
 header,
 footer,
 .tools,
-.feed,
 label,
 .item small,
 summary {
@@ -782,8 +781,7 @@ fieldset input[type="file"] {
 fieldset .primary {
   margin: 16px 0;
 }
-label,
-.feed {
+label {
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
   min-height: 50px;
@@ -796,10 +794,6 @@ input[type="checkbox"] {
   width: 17px;
   height: 17px;
   flex: none;
-}
-.feed details {
-  flex: 1;
-  min-width: 0;
 }
 footer {
   justify-content: space-between;
@@ -890,20 +884,11 @@ footer {
     padding: 22px 19px 15vh;
   }
 }
-.hub {
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 10px;
-}
 .feed-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 6px 0;
-}
-.feed small {
-  display: block;
-  line-height: 1.65;
 }
 .timeline .updates {
   align-self: center;

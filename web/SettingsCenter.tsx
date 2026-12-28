@@ -55,6 +55,7 @@ export function SettingsCenter({
   busy,
   note,
   editor,
+  openFeeds,
   back,
   children,
 }: {
@@ -64,6 +65,7 @@ export function SettingsCenter({
   busy: boolean;
   note: string;
   editor: string;
+  openFeeds: () => void;
   back: () => void;
   children: ReactNode;
 }) {
@@ -88,6 +90,19 @@ export function SettingsCenter({
       {busy ? t("处理中…") : visible}
     </output>
   );
+  const managingFeeds = editor === t("订阅管理");
+  function navigate(name: string, target?: HTMLElement) {
+    setMenu(false);
+    setQuery("");
+    if (name === t("订阅管理")) {
+      openFeeds();
+      return;
+    }
+    if (managingFeeds) {
+      back();
+      requestAnimationFrame(() => jump(name, target, true));
+    } else jump(name, target);
+  }
   function jump(name: string, target?: HTMLElement, instant = false) {
     const root = content.current!;
     const block = Array.from(
@@ -132,7 +147,7 @@ export function SettingsCenter({
     document
       .querySelector(".settings-nav [aria-current]")
       ?.scrollIntoView({ block: "nearest" });
-  }, [active, menu]);
+  }, [active, menu, managingFeeds]);
   function track() {
     const root = content.current!;
     const top = root.getBoundingClientRect().top;
@@ -154,13 +169,14 @@ export function SettingsCenter({
         e.preventDefault();
         if (query) setQuery("");
         else if (menu) setMenu(false);
+        else if (managingFeeds) back();
         else close();
       }}
       onClick={(e) => {
         if (e.target === dialog.current) close();
       }}
       onKeyDown={(e) => {
-        if (editor) return;
+        if (editor && !managingFeeds) return;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
           setMenu(false);
@@ -210,7 +226,7 @@ export function SettingsCenter({
                 if (e.key === "Enter") {
                   e.preventDefault();
                   const hit = hits[index] ?? hits[0];
-                  jump(hit.section, hit.target);
+                  navigate(hit.section, hit.target);
                 }
                 if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                   e.preventDefault();
@@ -245,7 +261,7 @@ export function SettingsCenter({
                     if (el && i === index)
                       el.scrollIntoView({ block: "nearest" });
                   }}
-                  onClick={() => jump(section, target)}
+                  onClick={() => navigate(section, target)}
                 >
                   {title}
                   {title !== section && <small>{section}</small>}
@@ -261,8 +277,12 @@ export function SettingsCenter({
               <div key={name}>
                 {sections[i - 1]?.group !== group && <small>{group}</small>}
                 <button
-                  aria-current={name === active ? "location" : undefined}
-                  onClick={() => jump(name)}
+                  aria-current={
+                    name === (managingFeeds ? editor : active)
+                      ? "location"
+                      : undefined
+                  }
+                  onClick={() => navigate(name)}
                 >
                   <Icon />
                   {name}
@@ -276,6 +296,7 @@ export function SettingsCenter({
         </div>
         <div
           className="settings-content"
+          hidden={managingFeeds}
           ref={content}
           onScroll={track}
           onPointerDown={() => {
@@ -298,9 +319,21 @@ export function SettingsCenter({
             ))}
           </fieldset>
         </div>
-        {!editor && status}
+        {managingFeeds && (
+          <fieldset
+            className="feed-page"
+            disabled={busy}
+            onPointerDown={() => {
+              setMenu(false);
+              setQuery("");
+            }}
+          >
+            {children}
+          </fieldset>
+        )}
+        {(!editor || managingFeeds) && status}
       </div>
-      {editor && (
+      {editor && !managingFeeds && (
         <dialog
           ref={detail}
           className="settings-detail"

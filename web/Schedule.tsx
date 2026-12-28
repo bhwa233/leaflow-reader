@@ -1,3 +1,4 @@
+import { Timer, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { saveConfig, useAutomation } from "./Automation";
 import { tr } from "./ReaderTools";
@@ -5,12 +6,14 @@ import { request, type Feed } from "./api";
 import { syncMinutes } from "./syncInterval";
 export function Schedule({
   feeds,
+  visible,
   picked,
   select,
   run,
   changed,
 }: {
   feeds: Feed[];
+  visible: Feed[];
   picked: string[];
   select: (ids: string[]) => void;
   run: (fn: () => Promise<unknown>) => Promise<void>;
@@ -38,7 +41,9 @@ export function Schedule({
   return (
     <details className="hub">
       <summary>
+        <Timer />
         {tr("刷新调度与批量设置", "Refresh schedule & batch editing")}
+        <ChevronDown className="disclosure" />
       </summary>
       <datalist id="intervals">
         {[1, 5, 10, 15, 30, 60, 360, 720, 1440].map((i) => (
@@ -119,7 +124,7 @@ export function Schedule({
           value=""
           onChange={(e) =>
             select(
-              feeds
+              visible
                 .filter((f) => (f.category || "") === e.target.value.slice(1))
                 .map((f) => f.feedId),
             )
@@ -128,7 +133,7 @@ export function Schedule({
           <option value="" disabled>
             {tr("按分组选择", "Select folder")}
           </option>
-          {[...new Set(feeds.map((f) => f.category || ""))].map((g) => (
+          {[...new Set(visible.map((f) => f.category || ""))].map((g) => (
             <option key={g} value={"g" + g}>
               {g || tr("未分组", "Ungrouped")}
             </option>

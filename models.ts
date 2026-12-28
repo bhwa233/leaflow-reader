@@ -218,6 +218,7 @@ export type BackupSettings = {
 };
 export type FeedStatus = Pick<
   FeedRow,
+  | "created"
   | "id"
   | "title"
   | "category"
