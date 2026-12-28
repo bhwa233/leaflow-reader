@@ -16,6 +16,7 @@ export function Provider({
   });
   const [custom, choose] = useState<boolean>();
   const [address, edit] = useState<string>();
+  const [workersModel, selectModel] = useState<string>();
   const saved = query.data;
   if (!saved)
     return query.isError ? (
@@ -30,6 +31,7 @@ export function Provider({
     await client.invalidateQueries({ queryKey: ["provider"] });
     choose(undefined);
     edit(undefined);
+    selectModel(undefined);
   }
   return (
     <form
@@ -55,7 +57,7 @@ export function Provider({
                   workersModel: String(data.get("workersModel")),
                 },
           );
-          form.reset();
+          if (enabled) form.reset();
           await refresh();
           return enabled
             ? t("连接成功，已启用自定义模型")
@@ -78,7 +80,8 @@ export function Provider({
           {t("模型名称")}
           <select
             name="workersModel"
-            defaultValue={saved.workersModel}
+            value={workersModel ?? saved.workersModel}
+            onChange={(e) => selectModel(e.target.value)}
             style={{ maxWidth: "70%" }}
           >
             <option value="">
