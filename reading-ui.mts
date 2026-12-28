@@ -427,8 +427,9 @@ try {
     .locator(".settings-nav [aria-current]")
     .filter({ hasText: "外观" })
     .waitFor();
-  await p.getByRole("radio", { name: "海蓝" }).check();
+  await p.getByRole("radio", { name: "海蓝" }).click();
   await p.locator('main[data-accent="blue"]').waitFor();
+  assert.ok(await p.getByRole("radio", { name: "海蓝" }).isChecked());
   await p.getByLabel("界面字体").click();
   await shot("interface-font-options");
   await p.keyboard.press("Escape");
