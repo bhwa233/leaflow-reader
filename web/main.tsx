@@ -684,7 +684,7 @@ function App() {
     const external =
       navigator.onLine &&
       !command &&
-      r?.reading === "original" &&
+      (i.row?.entries.original||r?.reading === "original") &&
       safe(i.row?.entries.url);
     if (external) window.open(external, "_blank", "noopener,noreferrer");
     else {
@@ -1861,7 +1861,7 @@ function App() {
                       }
                     }}
                     onDoubleClick={() => {
-                      if (ruleFor(i)?.reading !== "original")
+                      if (!i.row?.entries.original&&ruleFor(i)?.reading !== "original")
                         void original(i).catch(fail);
                     }}
                     onMouseEnter={() => {
