@@ -43,6 +43,10 @@ const fixture = http.createServer((r, res) => {
     return res.end(
       '<feed xmlns="http://www.w3.org/2005/Atom"><title>Atom</title><entry><id>same</id><title>Two</title><link href="/two"/><link rel="enclosure" type="audio/mpeg" href="/track.mp3"/><updated>2025-02-03T00:00:00Z</updated></entry><entry><id>other</id><title>Three</title><updated>2025-02-03T00:00:00Z</updated></entry></feed>',
     );
+  if (r.url === "/jobs")
+    return res.end(
+      '<rss version="2.0"><channel><title>Jobs</title><item><guid>job</guid><title>Two</title><description>Article for automation</description><link>https://example.org/jobs/1</link><enclosure url="/track.mp3" type="audio/mpeg"/></item></channel></rss>',
+    );
   if (r.url === "/json")
     return res.end(
       JSON.stringify({
@@ -171,7 +175,71 @@ try {
   assert.equal(direct.title, "Atom");
   const { feed } = await follow(url);
   assert.equal((await follow(url)).feed.id, feed.id);
+  const automationPath = "/library/automation";
+  const original = await call(automationPath);
+  const action = {
+    id: "test",
+    enabled: true,
+    name: "Tag audio",
+    feeds: [],
+    match: "all",
+    conditions: [
+      { field: "title", op: "regex", value: "^twO$" },
+      { field: "type", op: "equals", value: "audio" },
+    ],
+    tags: ["audio"],
+    actions: [],
+    webhook: "",
+    language: "zh-CN",
+  };
+  const updated = { ...original, minutes: 1, rules: [action] };
+  await call(automationPath, "PUT", updated);
+  await call(automationPath, "PUT", updated, 409);
   const atom = (await follow("rsshub://atom")).feed;
+  assert.equal((await entries({ query: "#audio" })).length, 1);
+  await call("/feeds/refresh?id=" + atom.id);
+  const matched = await call(automationPath);
+  assert.equal(matched.logs.length, 1);
+  const preview = await call(automationPath + "/preview", "POST", {
+    rule: { ...action, actions: ["hide"] },
+  });
+  assert.equal(preview.hits.length, 1);
+  assert.equal((await entries({ query: "#audio" })).length, 1);
+  await call(automationPath + "/preview", "POST", {
+    rule: { ...action, actions: ["hide"] },
+    ids: [preview.hits[0].id],
+  });
+  assert.equal((await entries({ query: "#audio" })).length, 0);
+  await call(automationPath + "/show", "POST", { id: preview.hits[0].id });
+  await call(automationPath + "/interval", "PUT", {
+    ids: [atom.id],
+    minutes: 1,
+  });
+  assert.equal(
+    await db
+      .prepare("SELECT minutes FROM feeds WHERE id=?")
+      .bind(atom.id)
+      .first("minutes"),
+    1,
+  );
+  await call(automationPath + "/interval", "PUT", {
+    ids: [atom.id],
+    minutes: null,
+  });
+  await call(automationPath, "PUT", {
+    ...matched,
+    rules: [{ ...action, webhook: "https://example.org/secret-key" }],
+  });
+  const safeSettings = await call("/library/backup/settings");
+  assert.equal(safeSettings.automation.rules[0].enabled, false);
+  assert.equal(safeSettings.automation.rules[0].webhook, "");
+  await call(automationPath, "PUT", {
+    ...original,
+    revision: matched.revision + 1,
+  });
+  console.log(
+    "PASS action preview, new-only matching, hidden recovery, redaction, batch frequency and revision checks",
+  );
   await follow("https://example.org/json");
   assert.equal((await entries({})).length, 4);
   assert.ok(
@@ -360,6 +428,59 @@ try {
   );
   await call(providerPath, "POST", { ...byok, key: token }, 200, custom);
   assert.deepEqual(await call(providerPath), { ...byok, configured: true });
+  const beforeJobs = await call(automationPath);
+  const background = {
+    ...action,
+    actions: ["classify", "summary", "translate", "read", "star"],
+    webhook: "https://example.org/hook",
+  };
+  await call(automationPath, "PUT", {
+    ...beforeJobs,
+    rules: [
+      background,
+      { ...action, id: "retry", webhook: "https://example.org/fail-hook" },
+    ],
+  });
+  const jobFeed = (await follow("https://example.org/jobs")).feed;
+  await tick();
+  await tick();
+  const jobs = await db
+    .prepare(
+      "SELECT rule,kind,state,attempts,error FROM automation_log WHERE entry IN(SELECT id FROM items WHERE feed=?) AND kind!='local'",
+    )
+    .bind(jobFeed.id)
+    .all();
+  assert.equal(
+    jobs.results.filter((j) => j.state === "done").length,
+    4,
+    JSON.stringify(jobs.results),
+  );
+  assert.equal(
+    jobs.results.filter(
+      (j) =>
+        j.state === "pending" &&
+        j.attempts === 1 &&
+        j.error === "HTTP 503" &&
+        j.rule === "retry",
+    ).length,
+    1,
+  );
+  const article = (
+    await entries({ feedId: jobFeed.id, query: "#test-model response" })
+  )[0];
+  assert.ok(article.read && article.collections);
+  await call(automationPath, "PUT", {
+    ...beforeJobs,
+    revision: beforeJobs.revision + 1,
+  });
+  assert.equal(
+    await db
+      .prepare("SELECT count(*) n FROM automation_log WHERE state='pending'")
+      .first("n"),
+    0,
+  );
+  await db.prepare("DELETE FROM feeds WHERE id=?").bind(jobFeed.id).run();
+  console.log("PASS queued AI, webhook delivery, retry and cancellation");
   assert.ok(
     !JSON.stringify(
       await db.prepare("SELECT * FROM ai_provider").first(),

@@ -113,10 +113,13 @@ async function infer(
   lang: string,
   summary: boolean,
   grouped = false,
+  classify = false,
 ) {
-  const task = summary
-    ? "Summarize the key facts of this article in 2 to 4 concise sentences. Do not add facts or a heading."
-    : "Translate all supplied text faithfully. Preserve paragraphs, names, code, URLs and numbers. If already in the requested language, return it unchanged.";
+  const task = classify
+    ? "Return one short topic label only (at most 24 characters)."
+    : summary
+      ? "Summarize the key facts of this article in 2 to 4 concise sentences. Do not add facts or a heading."
+      : "Translate all supplied text faithfully. Preserve paragraphs, names, code, URLs and numbers. If already in the requested language, return it unchanged.";
   if (!env.AI || !env.AI_MODEL) throw new HTTPException(503);
   const output = await env.AI.run(env.AI_MODEL, {
     messages: [
@@ -301,6 +304,43 @@ function feedBody(row: Article) {
         escapeHTML(row.description) +
         "</p>"
     : "";
+}
+export async function prepareAI(
+  bindings: Bindings,
+  id: string,
+  kind: string,
+  lang: string,
+  expand: boolean,
+) {
+  const env = await provider(bindings),
+    row = await getItem(env.DB, id);
+  if (kind === "classify") {
+    const label = await infer(
+      env,
+      [
+        row.title,
+        row.description,
+        readable(row.content || "").slice(0, 2000),
+      ].join("\n"),
+      lang,
+      false,
+      false,
+      true,
+    );
+    return label.split("\n")[0].trim().slice(0, 40);
+  }
+  const sink = async () => {};
+  if (kind === "translate")
+    await generate(env, row, "title", lang, false, sink);
+  const value = await generate(
+    env,
+    row,
+    expand ? "readabilityContent" : "content",
+    lang,
+    kind === "summary",
+    sink,
+  );
+  if (!value) throw Error("No AI result");
 }
 export function contentRoutes(app: App) {
   providerRoutes(app);

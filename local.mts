@@ -30,6 +30,22 @@ const mf = new Miniflare(
         },
         outboundService: async (request) => {
           const u = new URL(request.url);
+          if (u.hostname === "example.org" && u.pathname === "/hook") {
+            const body = (await request.json()) as {
+              entry: { title: string };
+              tags: string[];
+            };
+            if (
+              request.method !== "POST" ||
+              !request.headers.get("Idempotency-Key") ||
+              body.entry.title !== "Two" ||
+              !body.tags.includes("audio")
+            )
+              return new Response("bad", { status: 400 });
+            return new Response(null, { status: 204 });
+          }
+          if (u.hostname === "example.org" && u.pathname === "/fail-hook")
+            return new Response("retry", { status: 503 });
           if (
             u.hostname === "example.org" &&
             u.pathname === "/redirect/chat/completions"
@@ -86,5 +102,6 @@ await db.exec(readFileSync("migrations/0008_refresh.sql", "utf8"));
 await db.exec(readFileSync("migrations/0009_byok.sql", "utf8"));
 await db.exec(readFileSync("migrations/0010_reader.sql", "utf8"));
 await db.exec(readFileSync("migrations/0011_offline.sql", "utf8"));
+await db.exec(readFileSync("migrations/0012_actions.sql", "utf8"));
 await mf.ready;
 export { mf, db };

@@ -1,3 +1,4 @@
+import { compileRules, config, type Config, type Effects } from "./actions.ts";
 import { imageAttachment } from "./media.ts";
 import { media } from "./contracts.ts";
 import type {
@@ -69,7 +70,7 @@ export const subscription = (
   isPrivate: true,
 });
 export const interval = (n: unknown) =>
-  n == null ? null : Math.max(15, Math.min(20160, parseInt(String(n)) || 60));
+  n == null ? null : Math.max(1, Math.min(20160, parseInt(String(n)) || 60));
 export const asView = (v: unknown) =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 7 ? v : 0;
 export function create(
@@ -94,10 +95,17 @@ export function create(
 }
 function save(
   db: D1Database,
-  f: Pick<FeedRow, "id" | "minutes">,
+  f: Pick<FeedRow, "id" | "minutes" | "category" | "alias" | "view">,
   data: Awaited<ReturnType<typeof fetchFeed>>,
+  cfg: Config,
+  env: Bindings,
 ) {
-  const next = Date.now() + (f.minutes || 60) * 60000;
+  const next =
+    Math.floor(Date.now() / 60000) * 60000 + (f.minutes || cfg.minutes) * 60000;
+  const match = compileRules(
+    cfg.rules.filter((r) => r.enabled),
+    env,
+  );
   if (!data)
     return [
       sql(
@@ -124,8 +132,8 @@ function save(
       const group = items.slice(index * 8, index * 8 + 8);
       return sql(
         db,
-        `INSERT INTO items(id,feed,guid,title,url,author,content,description,published,inserted,attachments)
- VALUES ${group.map(() => "(?,?,?,?,?,?,?,?,?,?,?)").join(",")}
+        `INSERT INTO items(id,feed,guid,title,url,author,content,description,published,inserted,attachments,actions)
+ VALUES ${group.map(() => "(?,?,?,?,?,?,?,?,?,?,?,?)").join(",")}
  ON CONFLICT(feed,guid) DO UPDATE SET attachments=excluded.attachments,content=excluded.content,description=excluded.description,title=excluded.title,url=excluded.url,author=excluded.author
  WHERE items.attachments IS NOT excluded.attachments OR items.content IS NOT excluded.content OR items.title IS NOT excluded.title OR items.description IS NOT excluded.description OR items.url IS NOT excluded.url OR items.author IS NOT excluded.author`,
         ...group.flatMap((i) => [
@@ -140,6 +148,17 @@ function save(
           i.publishedAt,
           now(),
           JSON.stringify(i.attachments),
+          JSON.stringify(
+            match({
+              ...i,
+              attachments: JSON.stringify(i.attachments),
+              published: i.publishedAt,
+              feed: f.id,
+              sourceName: f.alias || feed.title,
+              category: f.category,
+              view: f.view,
+            }),
+          ),
         ]),
       );
     }),
@@ -166,10 +185,16 @@ export async function follow(env: Bindings, url: string, b: SubscriptionInput) {
   data.feed.url = url;
   const f = {
     ...data.feed,
+    alias: b.title || null,
+    category: b.category || null,
+    view: asView(b.view),
     id: old?.id || (await feedId(url)),
     minutes: interval(b.refreshIntervalMinutes),
   };
-  await db.batch([create(db, f, b), ...save(db, f, data)]);
+  await db.batch([
+    create(db, f, b),
+    ...save(db, f, data, await config(db), env),
+  ]);
   const saved = await sql(
     db,
     "SELECT * FROM feeds WHERE url=?",
@@ -185,6 +210,7 @@ export async function claim(
   kind: "single" | "due" | "manual",
   id = "",
   manualIds?: string[],
+  capacity = 6,
 ) {
   const t = Date.now();
   const condition =
@@ -194,7 +220,7 @@ export async function claim(
         ? "queued=1 " +
           (manualIds ? " AND id IN (SELECT value FROM json_each(?))" : "") +
           " ORDER BY id LIMIT 4"
-        : "next<=? ORDER BY next,id LIMIT 6";
+        : "next<=? ORDER BY next,id LIMIT ?";
   return all<FeedRow>(
     db,
     `UPDATE feeds SET lease=?,queued=0 WHERE id IN(SELECT id FROM feeds WHERE active=1 AND lease<=? AND ${kind === "single" ? "1" : "coalesce(json_extract(rules,'$.paused'),0)=0"} AND ${condition}) RETURNING *`,
@@ -204,7 +230,9 @@ export async function claim(
       ? manualIds
         ? [JSON.stringify(manualIds)]
         : []
-      : [kind === "single" ? id : t]),
+      : kind === "single"
+        ? [id]
+        : [t, capacity]),
   );
 }
 export async function replaceSource(env: Bindings, id: string, url: string) {
@@ -214,7 +242,7 @@ export async function replaceSource(env: Bindings, id: string, url: string) {
     const data = await fetchFeed(url, env);
     if (!data) invalid();
     await env.DB.batch([
-      ...save(env.DB, f, data),
+      ...save(env.DB, f, data, await config(env.DB), env),
       sql(
         env.DB,
         "UPDATE feeds SET fetch_url=? WHERE id=?",
@@ -232,11 +260,11 @@ export async function replaceSource(env: Bindings, id: string, url: string) {
     throw e;
   }
 }
-export async function refresh(env: Bindings, f: FeedRow) {
+export async function refresh(env: Bindings, f: FeedRow, cfg?: Config) {
   const db = env.DB;
   try {
     const data = await fetchFeed(f.fetch_url || f.url, env, f);
-    await db.batch(save(db, f, data));
+    await db.batch(save(db, f, data, cfg ?? (await config(db)), env));
     return true;
   } catch (reason) {
     const err = reason instanceof Error ? reason : new Error();
@@ -269,6 +297,11 @@ export async function scheduled(
     t = Date.now();
   if (!controller || new Date(controller.scheduledTime).getUTCMinutes() === 0) {
     await db.batch([
+      sql(
+        db,
+        "DELETE FROM automation_log WHERE state<>'pending' AND created<?",
+        t - 7 * 86400000,
+      ),
       sql(db, "DELETE FROM session WHERE expiresAt<=?", now()),
       sql(db, "DELETE FROM attempts WHERE reset<=?", t),
       sql(db, "DELETE FROM content_cache WHERE expires<=?", t),
@@ -283,13 +316,20 @@ export async function scheduled(
         )
         .run();
   }
-  const due = await claim(db, "due");
+  const cfg = await config(db);
+  const due = await claim(db, "due", "", undefined, cfg.capacity);
   const oldest = Math.min(
     t,
     ...due.filter((f) => f.next > 0).map((f) => f.next),
   );
   if (!due.length) return;
-  const results = await Promise.all(due.map((f) => refresh(env, f)));
+  const results: boolean[] = [];
+  for (let i = 0; i < due.length; i += 6)
+    results.push(
+      ...(await Promise.all(
+        due.slice(i, i + 6).map((f) => refresh(env, f, cfg)),
+      )),
+    );
   await sql(
     db,
     "INSERT OR REPLACE INTO cron_runs VALUES (?,?,?,?,?)",
@@ -302,7 +342,7 @@ export async function scheduled(
 }
 const join = " FROM items i JOIN feeds f ON i.feed=f.id ";
 function visibility(i: string, f: string) {
-  return `(${f}.rules='{}' OR NOT EXISTS (SELECT 1 FROM json_each(${f}.rules,'$.exclude') k WHERE instr(lower(coalesce(${i}.title,'')||' '||coalesce(${i}.description,'')),lower(k.value))>0))`;
+  return `coalesce(json_extract(${i}.actions,'$.hide'),0)=0 AND (${f}.rules='{}' OR NOT EXISTS (SELECT 1 FROM json_each(${f}.rules,'$.exclude') k WHERE instr(lower(coalesce(${i}.title,'')||' '||coalesce(${i}.description,'')),lower(k.value))>0))`;
 }
 export const visible = visibility("i", "f");
 export function filters(b: TimelineInput) {
@@ -334,7 +374,12 @@ export function filters(b: TimelineInput) {
       b.query.includes("\0")
     )
       invalid("Invalid search");
-    if (Array.from(b.query).length >= 3 && b.field !== "author") {
+    if (b.query.startsWith("#") && b.query.length > 1)
+      add(
+        "EXISTS(SELECT 1 FROM json_each(i.actions,'$.tags') WHERE value=? COLLATE NOCASE)",
+        b.query.slice(1),
+      );
+    else if (Array.from(b.query).length >= 3 && b.field !== "author") {
       const prefix =
         b.field === "title"
           ? "title:"
@@ -394,6 +439,10 @@ export function filters(b: TimelineInput) {
   }
   return { where, args, sort };
 }
+function publicActions(raw: string) {
+  const { tags, ai, language, full } = JSON.parse(raw) as Effects;
+  return { categories: tags || [], ai, language, full };
+}
 export async function timeline(
   db: D1Database,
   b: TimelineInput,
@@ -418,7 +467,7 @@ export async function timeline(
   const limit = Math.min(Math.max(1, Number(b.limit) || 50), 100);
   const rows = await all<TimelineRow>(
     db,
-    `SELECT f.*,i.id eid,i.attachments files,i.title headline,i.url link,i.description summary,${previewColumn},i.guid,i.author,i.seen,i.star,i.inserted,i.published,${b.withContent ? "i.content" : "NULL"} body` +
+    `SELECT f.*,i.id eid,i.actions,i.attachments files,i.title headline,i.url link,i.description summary,${previewColumn},i.guid,i.author,i.seen,i.star,i.inserted,i.published,${b.withContent ? "i.content" : "NULL"} body` +
       join +
       "WHERE " +
       where +
@@ -465,7 +514,7 @@ export async function timeline(
       attachments: media
         .parse(JSON.parse(r.files))
         .filter((file) => showImages || !imageAttachment(file)),
-      categories: [],
+      ...publicActions(r.actions),
       ...(b.withContent ? { content: r.body } : {}),
     },
   }));

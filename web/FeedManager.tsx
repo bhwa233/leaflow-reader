@@ -1,3 +1,5 @@
+import { Schedule } from "./Schedule";
+import { tr } from "./ReaderTools";
 import { FeedRules } from "./ReaderTools";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -129,6 +131,7 @@ export function FeedManager({
 
   return (
     <>
+      <Schedule {...{ feeds, picked, run, changed }} select={pick} />
       <details className="hub">
         <summary>RSSHub · {t("实例与批量切换")}</summary>
         <small>
@@ -243,6 +246,19 @@ export function FeedManager({
               <small>
                 {r?.fetch_url || f.feeds.url}
                 <br />
+                {r && !r.error && !f.rules?.paused && (
+                  <>
+                    {tr("下次抓取", "Next refresh")}{" "}
+                    {r.next ? date(r.next) : "—"}{" "}
+                    {r.next > 0 &&
+                      r.next < Date.now() - 60000 &&
+                      tr("延迟", "Late") +
+                        " " +
+                        Math.floor((Date.now() - r.next) / 60000) +
+                        " min"}
+                    <br />
+                  </>
+                )}
                 {r?.error && (
                   <>
                     {t("连续失败")} {r.failures} · {t("下次重试")}{" "}
@@ -314,7 +330,8 @@ export function FeedManager({
                 <input
                   type="number"
                   name="minutes"
-                  min="15"
+                  min="1"
+                  list="intervals"
                   max="20160"
                   defaultValue={f.refreshIntervalMinutes || ""}
                   placeholder={t("刷新间隔（分钟）")}

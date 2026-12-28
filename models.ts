@@ -39,6 +39,7 @@ export interface ItemRow {
   star: string | null;
 }
 export interface TimelineRow extends FeedRow {
+  actions: string;
   eid: string;
   files: string;
   headline: string | null;
@@ -135,6 +136,10 @@ export type Feed = {
 };
 export type Row = {
   entries: {
+    categories?: string[];
+    ai?: "summary" | "translate";
+    language?: string;
+    full?: boolean;
     attachments?: Attachment[];
     id: string;
     title: string | null;
@@ -200,10 +205,13 @@ export type FeedBackup = Pick<
   | "fetch_url"
 >;
 export type ItemBackup = ItemRow & {
+  actions?: string;
   opened: number | null;
   progress: number | null;
 };
 export type BackupSettings = {
+  hub?: string | null;
+  automation?: import("./actionSchema").Config;
   preferences: PreferenceRow[];
   options: ReaderOptions | null;
 };

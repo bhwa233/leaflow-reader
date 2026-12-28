@@ -97,6 +97,16 @@ The separate `leaflow-demo` Worker uses workers.dev and only a static assets bin
 - AI features send selected article content to the configured model and may incur usage charges. Automatic summaries are off by default.
 - Generate an MCP token in Settings and connect to `/mcp` using Streamable HTTP and Bearer authentication. Tokens are read-only by default. Rotation invalidates the previous token. Password changes sign out every device and revoke the MCP token.
 
+## Automation and scheduling
+
+Apply migration `0012_actions.sql` before upgrading. In **Settings → Automation**, scope a rule to feeds and match all or any conditions. For example, star articles with “OpenAI” in the title and tag them AI. Search for `#AI`. Regex conditions use case-insensitive RE2. Each newly inserted item runs matching rules once, including the first fetch. Preview scans 20 recent articles per page. Applying a preview only runs local actions.
+
+AI actions use your configured provider and may incur charges. HTTPS webhooks receive article metadata, an excerpt and tags. Deduplicate deliveries by Idempotency-Key. Cron processes up to three background jobs per run and tries each at most three times.
+
+**Manage feeds** lets you adjust the default interval, select a folder or multiple feeds, and configure foreground sync per device. The default is 60 minutes and six feeds per minute. A one-minute target depends on capacity, platform limits and retry delays.
+
+Export reading data as CSV or Markdown, exchange subscriptions via OPML, or merge a Leaflow/2 JSON backup including tags and rules. Older backups remain supported. Imported rules start disabled. Re-enter webhook URLs and verify the RSSHub address. Keep backups private as feed URLs may contain credentials.
+
 ## Tests and license
 
 Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run test:ui`. Browser tests use Chromium and local sample data. Use `DEMO_URL=https://your-demo.example node demo-test.mts` to check a demo deployment.

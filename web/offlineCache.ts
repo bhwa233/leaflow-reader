@@ -1,3 +1,4 @@
+import { syncMinutes } from "./syncInterval";
 import Dexie, { type Table } from "dexie";
 import type {
   Row,
@@ -296,7 +297,10 @@ export async function localList(b: TimelineInput): Promise<TimelinePage> {
       (b.toDate && a.publishedAt >= b.toDate)
     )
       continue;
-    if (term) {
+    if (term?.startsWith("#") && term.length > 1) {
+      if (!a.categories?.some((x) => x.toLowerCase() === term.slice(1)))
+        continue;
+    } else if (term) {
       const field = b.field || "all";
       if (
         !((field === "title" || field === "all") && matches(a.title)) &&
@@ -741,7 +745,8 @@ async function sync(token: number, force: boolean) {
     await values.put(bundle, "bundle");
   }
   assertLive(token);
-  if (!force && !pending && last && Date.now() - last < 15 * 60000) return;
+  if (!force && !pending && last && Date.now() - last < syncMinutes() * 60000)
+    return;
   for (const path of metaPaths) {
     const data = await fetchJSON<unknown>(path);
     assertLive(token);

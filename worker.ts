@@ -9,6 +9,7 @@ import type {
   FeedRow,
   ItemRow,
 } from "./types.ts";
+import { automationRoutes, runJobs } from "./automation.ts";
 import { library } from "./library.ts";
 import { readingRoutes } from "./reading.ts";
 
@@ -63,6 +64,7 @@ app.use("*", async (c, next) => {
 });
 configure(app, mcp);
 access(app);
+automationRoutes(app);
 contentRoutes(app);
 
 app.get("/status/refresh", async (c) =>
@@ -155,7 +157,13 @@ app.patch("/subscriptions", async (c) => {
     title,
     interval(refreshIntervalMinutes),
     asView(view),
-    Date.now() + (interval(refreshIntervalMinutes) || 60) * 60000,
+    Date.now() +
+      (interval(refreshIntervalMinutes) ||
+        (await db
+          .prepare("SELECT minutes FROM automation")
+          .first<number>("minutes")) ||
+        60) *
+        60000,
     b.feedId ?? null,
   ).first<FeedRow>();
   return ok(c, row && subscription(row));
@@ -367,5 +375,8 @@ app.get("*", (c) =>
 );
 export default {
   fetch: app.fetch,
-  scheduled,
+  async scheduled(controller, env) {
+    await scheduled(controller, env);
+    await runJobs(env);
+  },
 } satisfies ExportedHandler<Bindings>;

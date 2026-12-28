@@ -1,0 +1,11 @@
+CREATE TABLE automation(id INTEGER PRIMARY KEY CHECK(id=1), rules TEXT NOT NULL DEFAULT '[]', minutes INTEGER NOT NULL DEFAULT 60, capacity INTEGER NOT NULL DEFAULT 6, revision INTEGER NOT NULL DEFAULT 0);
+INSERT INTO automation(id) VALUES(1);
+ALTER TABLE items ADD COLUMN actions TEXT NOT NULL DEFAULT '{}';
+CREATE TABLE automation_log(id INTEGER PRIMARY KEY,entry TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,rule TEXT NOT NULL,kind TEXT NOT NULL,state TEXT NOT NULL,error TEXT,attempts INTEGER NOT NULL DEFAULT 0,due INTEGER NOT NULL DEFAULT 0,created INTEGER NOT NULL DEFAULT (unixepoch()*1000));
+CREATE INDEX action_due ON automation_log(state,due);
+CREATE INDEX action_entry ON automation_log(entry);
+CREATE INDEX action_created ON automation_log(created);
+CREATE TRIGGER apply_actions AFTER INSERT ON items WHEN json_array_length(NEW.actions,'$.jobs')>0 BEGIN UPDATE items SET seen=coalesce(json_extract(NEW.actions,'$.read'),0),star=CASE WHEN json_extract(NEW.actions,'$.star') THEN NEW.inserted END WHERE id=NEW.id; INSERT INTO automation_log(entry,rule,kind,state) SELECT NEW.id,json_extract(value,'$.id'),json_extract(value,'$.kind'),CASE WHEN json_extract(value,'$.kind')='local' THEN 'done' ELSE 'pending' END FROM json_each(NEW.actions,'$.jobs'); END;
+CREATE TRIGGER action_revision AFTER UPDATE OF actions ON items WHEN NEW.actions<>OLD.actions BEGIN UPDATE items SET offline_revision=OLD.offline_revision+1 WHERE id=NEW.id; END;
+CREATE TRIGGER reschedule_defaults AFTER UPDATE OF minutes ON automation WHEN NEW.minutes<>OLD.minutes BEGIN UPDATE feeds SET next=checked+NEW.minutes*60000 WHERE active=1 AND failures=0 AND minutes IS NULL AND next>0 AND checked IS NOT NULL; END;
+CREATE TRIGGER cancel_changed_jobs AFTER UPDATE OF rules ON automation WHEN NEW.rules<>OLD.rules BEGIN UPDATE automation_log SET state='cancelled' WHERE state='pending' AND NOT EXISTS(SELECT 1 FROM json_each(OLD.rules) a JOIN json_each(NEW.rules) b ON a.value=b.value WHERE json_extract(a.value,'$.id')=automation_log.rule); END;
