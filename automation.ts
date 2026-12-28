@@ -1,7 +1,10 @@
+import { notify, pushRoutes } from "./push.ts";
 import { z } from "zod";
 import { minutes, rule, settings } from "./actionSchema.ts";
 import {
   compileRules,
+  hooks,
+  rewrite,
   config,
   type Candidate,
   type Effects,
@@ -25,6 +28,7 @@ const selection = z.object({
   minutes: minutes.nullable(),
 });
 export function automationRoutes(app: App) {
+  pushRoutes(app);
   app.get(path, async (c) => {
     const db = c.env.DB;
     const logs = await all(
@@ -65,7 +69,7 @@ export function automationRoutes(app: App) {
       db = c.env.DB;
     const rows = await all<Candidate & { id: string; actions: string }>(
       db,
-      `SELECT i.id,i.title,i.url,i.author,i.description,i.content,i.attachments,i.published,i.feed,i.actions,coalesce(f.alias,f.title) sourceName,f.category,f.view FROM items i JOIN feeds f ON f.id=i.feed WHERE f.active=1 ${ids ? "AND i.id IN (SELECT value FROM json_each(?))" : ""} ORDER BY i.published DESC,i.id DESC LIMIT 20 OFFSET ?`,
+      `SELECT i.id,i.seen,i.star,f.url feedUrl,f.siteUrl,i.title,i.url,i.author,i.description,i.content,i.attachments,i.published,i.feed,i.actions,coalesce(f.alias,f.title) sourceName,f.category,f.view FROM items i JOIN feeds f ON f.id=i.feed WHERE f.active=1 ${ids ? "AND i.id IN (SELECT value FROM json_each(?))" : ""} ORDER BY i.published DESC,i.id DESC LIMIT 20 OFFSET ?`,
       ...(ids ? [JSON.stringify(ids)] : []),
       offset || 0,
     );
@@ -74,7 +78,11 @@ export function automationRoutes(app: App) {
     for (const row of rows) {
       const e = match(row);
       if (!e.jobs) continue;
-      hits.push({ id: row.id, title: row.title, source: row.sourceName });
+      hits.push({
+        id: row.id,
+        title: rewrite(row.title, e.rewrites),
+        source: row.sourceName,
+      });
       if (ids) {
         const old = JSON.parse(row.actions) as Effects;
         const tags = [...new Set([...(old.tags || []), ...(e.tags || [])])];
@@ -90,6 +98,8 @@ export function automationRoutes(app: App) {
               tags,
               hide: old.hide || e.hide,
               full: old.full || e.full,
+              original: old.original || e.original,
+              rewrites: e.rewrites ?? old.rewrites,
             }),
             row.id,
             row.actions,
@@ -130,6 +140,7 @@ type Job = {
 };
 export async function runJobs(env: Bindings) {
   const db = env.DB;
+  await stateChanges(db, env);
   const jobs = await all<Job>(
     db,
     "UPDATE automation_log SET attempts=attempts+1,due=? WHERE id IN (SELECT id FROM automation_log WHERE state='pending' AND due<=? ORDER BY due,id LIMIT 3) RETURNING *",
@@ -143,10 +154,14 @@ export async function runJobs(env: Bindings) {
     let error: string | null = null;
     try {
       const r = cfg.rules.find((r) => r.id === j.rule && r.enabled);
+      const hook =
+        r && j.kind.startsWith("webhook")
+          ? hooks(r)[Number(j.kind.split(":")[1] || 0)]
+          : undefined;
       if (
         !r ||
-        !(j.kind === "webhook"
-          ? r.webhook
+        !(j.kind.startsWith("webhook")
+          ? hook
           : r.actions.some((a) => a === j.kind))
       )
         state = "cancelled";
@@ -154,14 +169,53 @@ export async function runJobs(env: Bindings) {
       else {
         const row = await sql(
           db,
-          "SELECT i.id,i.url,i.title,i.author,i.description,i.published,i.actions,f.title source FROM items i JOIN feeds f ON i.feed=f.id WHERE i.id=? AND f.active=1",
+          "SELECT i.id,i.url,i.title,i.author,i.description,i.published,i.actions,i.content,i.guid,i.attachments,i.inserted,i.feed,f.title source,f.siteUrl,f.description feedDescription,f.view FROM items i JOIN feeds f ON i.feed=f.id WHERE i.id=? AND f.active=1",
           j.entry,
-        ).first<{ actions: string; id: string }>();
+        ).first<{
+          actions: string;
+          id: string;
+          title: string;
+          source: string;
+          content: string;
+          attachments: string;
+          feed: string;
+          inserted: string;
+          published: string;
+          guid: string;
+          siteUrl: string;
+          feedDescription: string;
+          view: number;
+        }>();
         if (!row) state = "cancelled";
-        else if (j.kind === "webhook") {
-          const url = source(r.webhook, env);
+        else if (j.kind === "notify")
+          await notify(env, j.entry, row.title || "Leaflow", row.source);
+        else if (hook) {
+          const url = source(hook, env);
           if (!url.startsWith("https://")) invalid();
-          const { actions, ...entry } = row;
+          const {
+            actions,
+            content,
+            guid,
+            attachments,
+            inserted,
+            feed,
+            siteUrl,
+            feedDescription,
+            view,
+            ...entry
+          } = row;
+          const media = JSON.parse(attachments);
+          const extra = r.extended
+            ? {
+                feed: {
+                  id: feed,
+                  title: row.source,
+                  siteUrl,
+                  description: feedDescription,
+                },
+                view,
+              }
+            : {};
           const response = await fetch(url, {
             method: "POST",
             headers: {
@@ -171,7 +225,19 @@ export async function runJobs(env: Bindings) {
             redirect: "manual",
             signal: AbortSignal.timeout(8000),
             body: JSON.stringify({
-              entry,
+              ...extra,
+              entry: r.extended
+                ? {
+                    ...entry,
+                    feedId: feed,
+                    content,
+                    guid,
+                    attachments: media,
+                    media,
+                    publishedAt: row.published,
+                    insertedAt: inserted,
+                  }
+                : entry,
               rule: r.name,
               tags: JSON.parse(actions).tags,
             }),
@@ -212,5 +278,80 @@ export async function runJobs(env: Bindings) {
       j.id,
       j.attempts,
     ).run();
+  }
+}
+
+// Read/star writes also arrive through offline replay and bulk operations.
+async function stateChanges(db: D1Database, env: Bindings) {
+  const changes = await all<
+    Candidate & {
+      id: string;
+      seq: number;
+      event: string;
+      actions: string;
+      revision: number;
+    }
+  >(
+    db,
+    "SELECT a.id seq,a.event,a.revision,i.*,f.url feedUrl,f.siteUrl,coalesce(f.alias,f.title) sourceName,f.category,f.view FROM action_events a JOIN items i ON i.id=a.entry JOIN feeds f ON f.id=i.feed ORDER BY a.id LIMIT 12",
+  );
+  if (!changes.length) return;
+  const cfg = await config(db);
+  for (const item of changes) {
+    const old = JSON.parse(item.actions) as Effects;
+    const already = new Set(old.jobs?.map((j) => j.id));
+    const eligible = cfg.rules.filter(
+      (r) =>
+        r.enabled &&
+        !already.has(r.id) &&
+        r.conditions.some((c) => c.field === "status"),
+    );
+    const effect =
+      cfg.revision === item.revision
+        ? compileRules(eligible, env)(item, item.event)
+        : {};
+    const done = sql(
+      db,
+      "DELETE FROM action_events WHERE id=? AND entry=?",
+      item.seq,
+      item.id,
+    );
+    if (!effect.jobs) {
+      await done.run();
+      continue;
+    }
+    const merged = {
+      ...old,
+      ...effect,
+      tags: [...new Set([...(old.tags || []), ...(effect.tags || [])])],
+      jobs: [...(old.jobs || []), ...effect.jobs],
+      rewrites: [...(old.rewrites || []), ...(effect.rewrites || [])],
+    };
+    await db.batch([
+      sql(
+        db,
+        "UPDATE items SET actions=?,seen=max(seen,?),star=CASE WHEN ? THEN coalesce(star,?) ELSE star END WHERE id=? AND actions=? AND EXISTS(SELECT 1 FROM action_events WHERE id=? AND revision=(SELECT revision FROM automation))",
+        JSON.stringify(merged),
+        Number(!!effect.read),
+        Number(!!effect.star),
+        new Date().toISOString(),
+        item.id,
+        item.actions,
+        item.seq,
+      ),
+      sql(
+        db,
+        "INSERT INTO automation_log(entry,rule,kind,state) SELECT ?,json_extract(value,'$.id'),json_extract(value,'$.kind'),CASE WHEN json_extract(value,'$.kind')='local' THEN 'done' ELSE 'pending' END FROM json_each(?) WHERE changes()>0",
+        item.id,
+        JSON.stringify(effect.jobs),
+      ),
+      sql(
+        db,
+        "DELETE FROM action_events WHERE id=? AND EXISTS(SELECT 1 FROM items WHERE id=? AND actions=?)",
+        item.seq,
+        item.id,
+        JSON.stringify(merged),
+      ),
+    ]);
   }
 }

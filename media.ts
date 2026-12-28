@@ -21,7 +21,18 @@ export function attachments(node: Record<string, unknown>, base: string) {
       )
         .slice(0, 120)
         .toLowerCase();
-      result.set(url.href, { url: url.href, type });
+      const rawTime =
+        item.duration_in_seconds ??
+        item["@duration"] ??
+        node["itunes:duration"];
+      const duration = String(rawTime)
+        .split(":")
+        .reduce((sum, n) => sum * 60 + Number(n), 0);
+      result.set(url.href, {
+        url: url.href,
+        type,
+        ...(Number.isFinite(duration) && duration >= 0 ? { duration } : {}),
+      });
     }
   }
   add(node.enclosure);

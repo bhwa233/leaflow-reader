@@ -136,6 +136,7 @@ export type Feed = {
 };
 export type Row = {
   entries: {
+    original?: boolean;
     categories?: string[];
     ai?: "summary" | "translate";
     language?: string;

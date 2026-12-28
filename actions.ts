@@ -1,7 +1,8 @@
 import { RE2JS } from "re2js";
 import type { Config, Rule } from "./actionSchema.ts";
 export type { Config } from "./actionSchema.ts";
-import { readable } from "./rich.ts";
+import { decodeHTML } from "entities";
+import { escapeHTML, readable } from "./rich.ts";
 import { source, invalid } from "./feeds.ts";
 import type { Bindings, ItemRow } from "./types.ts";
 
@@ -14,13 +15,24 @@ export type Candidate = Pick<
   | "url"
   | "published"
   | "attachments"
-> & { feed: string; sourceName: string; category: string | null; view: number };
+> & {
+  seen?: number;
+  star?: string | null;
+  siteUrl?: string | null;
+  feedUrl?: string;
+  feed: string;
+  sourceName: string;
+  category: string | null;
+  view: number;
+};
 export type Effects = {
   tags?: string[];
   read?: boolean;
   star?: boolean;
   hide?: boolean;
   full?: boolean;
+  original?: boolean;
+  rewrites?: Rule["rewrites"];
   ai?: "summary" | "translate";
   language?: string;
   jobs?: { id: string; kind: string }[];
@@ -40,14 +52,20 @@ export function compileRules(rules: Rule[], env: Pick<Bindings, "FEED_HOSTS">) {
   const list = rules.map((r) => {
     if (ids.has(r.id)) invalid("Duplicate rule");
     ids.add(r.id);
-    if (r.enabled && !r.actions.length && !r.tags.length && !r.webhook)
-      invalid("Choose an action");
     if (
-      r.webhook &&
-      (!r.webhook.startsWith("https://") ||
-        !source(r.webhook, env).startsWith("https://"))
+      r.enabled &&
+      !r.actions.length &&
+      !r.tags.length &&
+      !r.rewrites?.length &&
+      !hooks(r).length
     )
-      invalid("HTTPS required");
+      invalid("Choose an action");
+    for (const hook of hooks(r))
+      if (
+        !hook.startsWith("https://") ||
+        !source(hook, env).startsWith("https://")
+      )
+        invalid("HTTPS required");
     const scope = new Set(r.feeds);
     const tests = r.conditions.map(({ field, op, value }) => {
       const needle = value.toLowerCase();
@@ -64,7 +82,13 @@ export function compileRules(rules: Rule[], env: Pick<Bindings, "FEED_HOSTS">) {
       return (fields: Record<string, string>) => {
         const s = fields[field] || "",
           v = s.toLowerCase();
+        if (field === "status") {
+          const has = fields[value] === "1";
+          return op === "notEquals" ? !has : has;
+        }
         switch (op) {
+          case "notEquals":
+            return v !== needle;
           case "regex":
             return regex!.matcher(s).find();
           case "equals":
@@ -85,15 +109,49 @@ export function compileRules(rules: Rule[], env: Pick<Bindings, "FEED_HOSTS">) {
         }
       };
     });
-    return { r, scope, tests };
+    const groups = new Map<number, number[]>();
+    r.conditions.forEach((c, n) => {
+      const key = r.match === "any" ? n : (c.group ?? 0);
+      const indices = groups.get(key) ?? [];
+      indices.push(n);
+      groups.set(key, indices);
+    });
+    return {
+      r,
+      scope,
+      matches: (fields: Record<string, string>, event?: string) =>
+        [...groups.values()].some(
+          (g) =>
+            (!event ||
+              g.some(
+                (n) =>
+                  r.conditions[n].field === "status" &&
+                  r.conditions[n].value === event,
+              )) &&
+            g.every((n) => tests[n](fields)),
+        ),
+    };
   });
-  return (i: Candidate): Effects => {
+  return (i: Candidate, event?: string): Effects => {
     if (!list.length) return {};
     const body = needsBody ? readable(i.content || "") : "";
     const types = (JSON.parse(i.attachments || "[]") as { type: string }[]).map(
       (a) => a.type.split("/")[0],
     );
+    const files = JSON.parse(i.attachments || "[]") as {
+      duration?: number;
+      url: string;
+    }[];
+    const sources = new Set(files.map((a) => a.url));
+    for (const img of (i.content || "").matchAll(/<img [^>]*?src="([^"]+)"/gi))
+      sources.add(decodeHTML(img[1]));
     const fields = {
+      siteUrl: i.siteUrl || "",
+      feedUrl: i.feedUrl || "",
+      read: i.seen ? "1" : "0",
+      collected: i.star ? "1" : "0",
+      mediaCount: String(sources.size),
+      duration: String(Math.max(0, ...files.map((x) => x.duration || 0))),
       title: i.title || "",
       description: i.description || "",
       content: body,
@@ -121,31 +179,68 @@ export function compileRules(rules: Rule[], env: Pick<Bindings, "FEED_HOSTS">) {
       jobs: { id: string; kind: string }[] = [],
       tags = new Set<string>(),
       queued = new Set<string>();
-    for (const { r, scope, tests } of list) {
+    for (const { r, scope, matches } of list) {
       if (
         !r.enabled ||
         (scope.size && !scope.has(i.feed)) ||
-        !(r.match === "all"
-          ? tests.every((t) => t(fields))
-          : tests.some((t) => t(fields)))
+        !matches(fields, event)
       )
         continue;
       jobs.push({ id: r.id, kind: "local" });
+      if (r.rewrites?.length) (effects.rewrites ??= []).push(...r.rewrites);
       for (const tag of r.tags) tags.add(tag);
       for (const a of r.actions) {
-        if (a === "read" || a === "star" || a === "hide" || a === "full")
+        if (
+          a === "read" ||
+          a === "star" ||
+          a === "hide" ||
+          a === "full" ||
+          a === "original"
+        )
           effects[a] = true;
         else if (!queued.has(a)) {
           queued.add(a);
           jobs.push({ id: r.id, kind: a });
-          if (a !== "classify" && !effects.ai) {
+          if ((a === "summary" || a === "translate") && !effects.ai) {
             effects.ai = a;
             effects.language = r.language;
           }
         }
       }
-      if (r.webhook) jobs.push({ id: r.id, kind: "webhook" });
+      hooks(r).forEach((_, index) =>
+        jobs.push({ id: r.id, kind: index ? "webhook:" + index : "webhook" }),
+      );
     }
     return jobs.length ? { ...effects, tags: [...tags], jobs } : {};
   };
+}
+export function hooks(r: Rule) {
+  return [...new Set([r.webhook, ...(r.webhooks || [])].filter(Boolean))];
+}
+export function rewrite(
+  value: string | null,
+  rules: Rule["rewrites"],
+  html = false,
+) {
+  if (!value || !rules?.length) return value;
+  let budget = 200000;
+  const replace = (input: string) => {
+    let s = html ? decodeHTML(input) : input;
+    for (const { from, to } of rules) {
+      if (!from || !s.includes(from)) continue;
+      const growth = Math.max(0, to.length - from.length);
+      if (growth && s.split(from).length * growth > budget) continue;
+      const out = s.replaceAll(from, () => to);
+      budget -= Math.max(0, out.length - s.length);
+      s = out;
+    }
+    return html ? escapeHTML(s) : s;
+  };
+  // The stored body has already passed through the HTML sanitizer.
+  return html
+    ? value
+        .split(/(<[^>]*>)/g)
+        .map((part, i) => (i % 2 ? part : replace(part)))
+        .join("")
+    : replace(value);
 }

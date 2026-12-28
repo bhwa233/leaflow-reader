@@ -70,3 +70,21 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+self.addEventListener("push", (event) => {
+  const data = event.data?.json();
+  if (!data || !/^[0-9]{18}$/.test(data.id)) return;
+  event.waitUntil(
+    self.registration.showNotification(data.feed || "Leaflow", {
+      body: data.title,
+      tag: "leaflow-" + data.id,
+      data: data.id,
+      icon: "/icon-192.png",
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const id = event.notification.data;
+  if (/^[0-9]{18}$/.test(id))
+    event.waitUntil(self.clients.openWindow("/?article=" + id));
+});

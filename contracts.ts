@@ -52,6 +52,7 @@ export const media = z
         .regex(/^https?:\/\//i)
         .max(2048),
       type: z.string().max(120),
+      duration: z.number().nonnegative().optional(),
     }),
   )
   .max(24);

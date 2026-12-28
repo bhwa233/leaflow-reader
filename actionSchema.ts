@@ -1,6 +1,12 @@
 import { z } from "zod";
 export const condition = z.object({
+  group: z.number().int().min(0).optional(),
   field: z.enum([
+    "status",
+    "siteUrl",
+    "feedUrl",
+    "mediaCount",
+    "duration",
     "title",
     "description",
     "content",
@@ -20,6 +26,7 @@ export const condition = z.object({
     "contains",
     "excludes",
     "equals",
+    "notEquals",
     "starts",
     "ends",
     "regex",
@@ -28,6 +35,11 @@ export const condition = z.object({
   ]),
   value: z.string().trim().min(1).max(256),
 });
+export const replacements = z
+  .array(
+    z.object({ from: z.string().min(1).max(256), to: z.string().max(256) }),
+  )
+  .max(30);
 export const rule = z.object({
   id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
   name: z.string().trim().min(1).max(80),
@@ -44,9 +56,14 @@ export const rule = z.object({
       "translate",
       "classify",
       "full",
+      "original",
+      "notify",
     ]),
   ),
   tags: z.array(z.string().trim().min(1).max(40)),
+  rewrites: replacements.optional(),
+  webhooks: z.array(z.string().max(2048)).max(15).optional(),
+  extended: z.boolean().optional(),
   webhook: z.string().max(2048),
   language: z.string().regex(/^[A-Za-z]{2,8}(-[A-Za-z0-9]{2,8}){0,2}$/),
 });

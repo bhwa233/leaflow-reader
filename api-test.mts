@@ -495,6 +495,56 @@ try {
   );
   await db.prepare("DELETE FROM feeds WHERE id=?").bind(jobFeed.id).run();
   console.log("PASS queued AI, webhook delivery, retry and cancellation");
+  const baseRules = await call(automationPath);
+  const more = {
+    ...action,
+    id: "nested",
+    conditions: [
+      { field: "title", op: "equals", value: "absent" },
+      { group: 1, field: "mediaCount", op: "gt", value: "0" },
+      { group: 1, field: "feedUrl", op: "contains", value: "/jobs" },
+    ],
+    rewrites: [
+      { from: "Two", to: "Updated" },
+      { from: "Article", to: "<img onerror=x>" },
+    ],
+    actions: ["original"],
+    tags: ["matched"],
+  };
+  const statusRule = {
+    ...action,
+    id: "onstar",
+    conditions: [{ field: "status", op: "equals", value: "collected" }],
+    actions: ["read"],
+    tags: ["later"],
+  };
+  await call(automationPath, "PUT", {
+    ...baseRules,
+    rules: [more, statusRule],
+  });
+  const scoped = (await follow("https://example.org/jobs")).feed;
+  const hit = (await entries({ feedId: scoped.id, withContent: true }))[0]
+    .entries;
+  assert.equal(hit.title, "Updated");
+  assert.ok(
+    hit.original &&
+      hit.content.includes("&lt;img") &&
+      !hit.content.includes("<img"),
+  );
+  assert.deepEqual(hit.categories, ["matched"]);
+  await call("/collections", "POST", { entryId: hit.id });
+  await tick();
+  const after = (await entries({ feedId: scoped.id }))[0];
+  assert.ok(after.read && after.entries.categories.includes("later"));
+  assert.equal((await call(automationPath + "/push")).key.length, 87);
+  await call(automationPath, "PUT", {
+    ...baseRules,
+    revision: baseRules.revision + 1,
+  });
+  await db.prepare("DELETE FROM feeds WHERE id=?").bind(scoped.id).run();
+  console.log(
+    "PASS grouped rules, safe rewriting, original navigation, status trigger and push key",
+  );
   assert.ok(
     !JSON.stringify(
       await db.prepare("SELECT * FROM ai_provider").first(),

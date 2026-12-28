@@ -1,4 +1,5 @@
 import { compileRules, config, type Config, type Effects } from "./actions.ts";
+import { rewrite } from "./actions.ts";
 import { imageAttachment } from "./media.ts";
 import { media } from "./contracts.ts";
 import type {
@@ -95,7 +96,7 @@ export function create(
 }
 function save(
   db: D1Database,
-  f: Pick<FeedRow, "id" | "minutes" | "category" | "alias" | "view">,
+  f: Pick<FeedRow, "id" | "url" | "minutes" | "category" | "alias" | "view">,
   data: Awaited<ReturnType<typeof fetchFeed>>,
   cfg: Config,
   env: Bindings,
@@ -154,6 +155,8 @@ function save(
               attachments: JSON.stringify(i.attachments),
               published: i.publishedAt,
               feed: f.id,
+              feedUrl: f.url,
+              siteUrl: feed.siteUrl,
               sourceName: f.alias || feed.title,
               category: f.category,
               view: f.view,
@@ -440,8 +443,8 @@ export function filters(b: TimelineInput) {
   return { where, args, sort };
 }
 function publicActions(raw: string) {
-  const { tags, ai, language, full } = JSON.parse(raw) as Effects;
-  return { categories: tags || [], ai, language, full };
+  const { tags, ai, language, full, original } = JSON.parse(raw) as Effects;
+  return { categories: tags || [], ai, language, full, original };
 }
 export async function timeline(
   db: D1Database,
@@ -492,32 +495,35 @@ export async function timeline(
           .replaceAll("/", "_")
           .replace(/=+$/, "")
       : undefined;
-  const data = rows.map((r) => ({
-    view: r.view,
-    read: !!r.seen,
-    from: ["feed"],
-    settings: {},
-    feeds: feed(r),
-    subscriptions: { category: r.category, title: r.alias },
-    ...(r.star ? { collections: { createdAt: r.star } } : {}),
-    entries: {
-      id: r.eid,
-      title: r.headline,
-      url: r.link,
-      description: r.summary,
-      author: r.author,
-      guid: r.guid,
-      insertedAt: r.inserted,
-      publishedAt: r.published,
-      media: [],
-      thumbnail: previewUrl(r.preview),
-      attachments: media
-        .parse(JSON.parse(r.files))
-        .filter((file) => showImages || !imageAttachment(file)),
-      ...publicActions(r.actions),
-      ...(b.withContent ? { content: r.body } : {}),
-    },
-  }));
+  const data = rows.map((r) => {
+    const changes = (JSON.parse(r.actions) as Effects).rewrites;
+    return {
+      view: r.view,
+      read: !!r.seen,
+      from: ["feed"],
+      settings: {},
+      feeds: feed(r),
+      subscriptions: { category: r.category, title: r.alias },
+      ...(r.star ? { collections: { createdAt: r.star } } : {}),
+      entries: {
+        id: r.eid,
+        title: rewrite(r.headline, changes),
+        url: r.link,
+        description: rewrite(r.summary, changes),
+        author: r.author,
+        guid: r.guid,
+        insertedAt: r.inserted,
+        publishedAt: r.published,
+        media: [],
+        thumbnail: previewUrl(r.preview),
+        attachments: media
+          .parse(JSON.parse(r.files))
+          .filter((file) => showImages || !imageAttachment(file)),
+        ...publicActions(r.actions),
+        ...(b.withContent ? { content: rewrite(r.body, changes, true) } : {}),
+      },
+    };
+  });
   return {
     code: 0,
     data,

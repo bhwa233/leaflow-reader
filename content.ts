@@ -1,3 +1,4 @@
+import { rewrite, type Effects } from "./actions.ts";
 import { answer } from "./workerCatalog.ts";
 import { provider, providerRoutes } from "./byok.ts";
 import type {
@@ -17,7 +18,7 @@ import { render, readable, escapeHTML } from "./rich.ts";
 type Article = Pick<
   ItemRow,
   "id" | "url" | "title" | "description" | "content"
->;
+> & { actions: string };
 async function cached<T extends string | null>(
   db: D1Database,
   entry: string,
@@ -49,14 +50,20 @@ async function getItem(db: D1Database, id: unknown) {
   if (typeof id !== "string" || !id) invalid();
   const row = await sql(
     db,
-    "SELECT id,url,title,description,content FROM items WHERE id=?",
+    "SELECT id,url,title,description,content,actions FROM items WHERE id=?",
     id,
   ).first<Article>();
   if (!row) throw new HTTPException(404, { message: "Article not found" });
-  return row;
+  const changes = (JSON.parse(row.actions) as Effects).rewrites;
+  return {
+    ...row,
+    title: rewrite(row.title, changes),
+    description: rewrite(row.description, changes),
+    content: rewrite(row.content, changes, true),
+  };
 }
 async function full(env: Bindings, row: Article) {
-  return cached(env.DB, row.id, "full", 86400000, async () => {
+  const result = await cached(env.DB, row.id, "full", 86400000, async () => {
     // Fall back on fetch failures without caching a failed extraction.
     if (!row.url) return null;
     const result = await load(
@@ -74,6 +81,7 @@ async function full(env: Bindings, row: Article) {
     );
     return readable(content).length >= 80 ? content : null;
   });
+  return rewrite(result, (JSON.parse(row.actions) as Effects).rewrites, true);
 }
 function language(value: unknown) {
   if (
@@ -344,8 +352,11 @@ export async function prepareAI(
     return label.split("\n")[0].trim().slice(0, 40);
   }
   const sink = async () => {};
-  if (kind === "translate")
+  if (kind === "translate") {
     await generate(env, row, "title", lang, false, sink);
+    if (row.content && row.description)
+      await generate(env, row, "description", lang, false, sink);
+  }
   const value = await generate(
     env,
     row,
@@ -402,6 +413,8 @@ export function contentRoutes(app: App) {
           await emit({ text: data, index: 0, total: 1 });
         } else {
           await generate(env, row, "title", lang, false, emit);
+          if (row.content && row.description)
+            await generate(env, row, "description", lang, false, emit);
           if (!(await generate(env, row, field, lang, false, emit)))
             return emit({ empty: true });
         }

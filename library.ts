@@ -36,10 +36,13 @@ import {
   subscriptionUrl,
   fetchFeed,
 } from "./feeds.ts";
+import { replacements } from "./actionSchema.ts";
 import { config, compileRules } from "./actions.ts";
 import { settings } from "./actionSchema.ts";
 import { z } from "zod";
 const restoredActions = z.object({
+  original: z.boolean().optional(),
+  rewrites: replacements.optional(),
   tags: z.array(z.string().max(40)).optional(),
   hide: z.boolean().optional(),
   full: z.boolean().optional(),
@@ -313,7 +316,12 @@ export function library(app: App) {
           .first<string>("base"),
         automation: {
           ...cfg,
-          rules: cfg.rules.map((r) => ({ ...r, webhook: "", enabled: false })),
+          rules: cfg.rules.map((r) => ({
+            ...r,
+            webhook: "",
+            webhooks: [],
+            enabled: false,
+          })),
         },
         preferences: await all<PreferenceRow>(db, "SELECT * FROM preferences"),
         options: await db
@@ -369,7 +377,7 @@ export function library(app: App) {
         const merged = [...existing.rules];
         for (const r of cfg.rules) {
           if (merged.some((x) => x.id === r.id)) continue;
-          merged.push({ ...r, enabled: false, webhook: "" });
+          merged.push({ ...r, enabled: false, webhook: "", webhooks: [] });
         }
         compileRules(merged, c.env);
         cmds.push(

@@ -105,5 +105,6 @@ await db.exec(readFileSync("migrations/0011_offline.sql", "utf8"));
 await db.exec(readFileSync("migrations/0012_actions.sql", "utf8"));
 await db.exec(readFileSync("migrations/0013_workers_ai.sql", "utf8"));
 await db.exec(readFileSync("migrations/0014_ai_fallback.sql", "utf8"));
+await db.exec(readFileSync("migrations/0015_action_events.sql", "utf8"));
 await mf.ready;
 export { mf, db };

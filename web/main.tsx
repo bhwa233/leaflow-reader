@@ -464,6 +464,15 @@ function App() {
     if (!pendingRestore.current || list.isLoading || !list.data || !title)
       return;
     pendingRestore.current = false;
+    const url = new URL(location.href),
+      article = url.searchParams.get("article");
+    if (article && /^[0-9]{18}$/.test(article)) {
+      url.searchParams.delete("article");
+      window.history.replaceState(null, "", url);
+      select(article);
+      show("article");
+      return;
+    }
     if (term || history || unread) return;
     const last = sessionStorage.getItem(lastKey(scope));
     if (last && items.some((i) => i.id === last)) {
@@ -685,7 +694,7 @@ function App() {
     const external =
       navigator.onLine &&
       !command &&
-      (i.row?.entries.original||r?.reading === "original") &&
+      (i.row?.entries.original || r?.reading === "original") &&
       safe(i.row?.entries.url);
     if (external) window.open(external, "_blank", "noopener,noreferrer");
     else {
@@ -1862,7 +1871,10 @@ function App() {
                       }
                     }}
                     onDoubleClick={() => {
-                      if (!i.row?.entries.original&&ruleFor(i)?.reading !== "original")
+                      if (
+                        !i.row?.entries.original &&
+                        ruleFor(i)?.reading !== "original"
+                      )
                         void original(i).catch(fail);
                     }}
                     onMouseEnter={() => {

@@ -385,6 +385,7 @@ export function Article({
         ? parts.filter(
             (part, i) =>
               part.field !== "title" &&
+              part.field !== "description" &&
               (part.field || i !== 0 || part.source !== a?.title),
           )
         : undefined,
@@ -553,6 +554,14 @@ export function Article({
                   ))}
                   {status}
                 </section>
+              )}
+              {translating && parts.some((x) => x.field === "description") && (
+                <p className="translated-line">
+                  {parts
+                    .filter((x) => x.field === "description")
+                    .map((x) => x.text)
+                    .join(" ")}
+                </p>
               )}
               {translating && status && <small role="status">{status}</small>}
               <div
