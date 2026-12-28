@@ -1,7 +1,7 @@
 name: Leaflow checks
 on:
   push:
-    branches: [main]
+    branches: [main, test]
   pull_request:
 permissions:
   contents: read
@@ -25,3 +25,19 @@ jobs:
       - run: npm run test:ui
         env:
           CHROMIUM: /usr/bin/google-chrome
+      - name: Package isolated test release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/test'
+        run: |
+          npm run build:web
+          mkdir test-release
+          npx wrangler deploy -c wrangler.web.json --dry-run --outfile test-release/worker.js
+          cp -R .web test-release/assets
+          cp -R migrations test-release/migrations
+          cp wrangler.web.json test-release/config.json
+          echo "$GITHUB_SHA" > test-release/revision
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/test'
+        with:
+          name: leaflow-test
+          path: test-release/
+          retention-days: 7
