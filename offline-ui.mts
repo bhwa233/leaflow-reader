@@ -177,7 +177,7 @@ try {
     async () => !!(await caches.match("https://example.org/offline.png")),
   );
   await p
-    .locator("dialog footer output")
+    .locator("dialog .settings-status")
     .filter({ hasText: "已完成" })
     .waitFor();
   if (process.env.SHOTS)
@@ -302,7 +302,7 @@ try {
   await open();
   await p.getByText("立即同步", { exact: true }).click();
   await p
-    .locator("dialog footer output")
+    .locator("dialog .settings-status")
     .filter({ hasText: "已完成" })
     .waitFor();
   assert.equal(
@@ -327,7 +327,7 @@ try {
   await p.bringToFront();
   await p.getByText("立即同步", { exact: true }).click();
   await p
-    .locator("dialog footer output")
+    .locator("dialog .settings-status")
     .filter({ hasText: "已完成" })
     .waitFor();
   await p.getByRole("button", { name: "退出登录" }).click();

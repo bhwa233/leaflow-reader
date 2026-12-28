@@ -38,7 +38,7 @@ try {
   await p.locator(".item").nth(1).waitFor();
   assert.equal((await p.request.get(base + "/subscriptions")).status(), 404);
   await p.getByText("设置", { exact: true }).click();
-  assert.equal(await p.locator("dialog nav button").count(), 2);
+  assert.equal(await p.locator("dialog nav button").count(), 3);
   await p.keyboard.press("Escape");
   await p.waitForFunction(() => !!navigator.serviceWorker.controller);
   const cached = await p.evaluate(async () =>

@@ -12,6 +12,11 @@ import tailwind from "tailwindcss";
 import autoprefixer from "autoprefixer";
 await build({
   root: "web",
+  define: {
+    "import.meta.env.VITE_REVISION": JSON.stringify(
+      (process.env.GITHUB_SHA ?? "").slice(0, 7),
+    ),
+  },
   esbuild: { jsx: "automatic" },
   build: {
     rollupOptions: {
