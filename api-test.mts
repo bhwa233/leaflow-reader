@@ -432,6 +432,7 @@ try {
     configured: true,
     workersModel: "",
     defaultModel: "",
+    fallback: false,
   });
   await call(
     providerPath,

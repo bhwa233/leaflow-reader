@@ -402,7 +402,10 @@ try {
   await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "AI 模型" }).click();
   const workersId = "@cf/zai-org/glm-4.7-flash";
+  await p.getByPlaceholder("搜索名称、厂商或模型 ID").fill("glm");
   await p.getByLabel("模型名称").selectOption(workersId);
+  await p.getByRole("button", { name: "测试连接", exact: true }).click();
+  await p.getByText("连接失败", { exact: true }).waitFor({ timeout: 6000 });
   await p.getByRole("button", { name: "保存修改" }).click();
   await p.getByText("已保存 Workers AI 模型").waitFor();
   await p.getByLabel("服务商").selectOption("custom");

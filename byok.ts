@@ -9,15 +9,14 @@ import type {
 } from "./types.ts";
 import { invalid, source } from "./feeds.ts";
 
+import { catalog, probe, checkModel } from "./workerCatalog.ts";
 import { workersModels } from "./workersModels.ts";
 
 const workersConfig = z
   .object({
     enabled: z.literal(false),
-    workersModel: z
-      .string()
-      .refine((id) => !id || Object.hasOwn(workersModels, id))
-      .optional(),
+    workersModel: z.string().max(200).optional(),
+    fallback: z.boolean().optional(),
   })
   .strict();
 
@@ -45,15 +44,16 @@ const read = (db: D1Database) =>
 async function settings(db: D1Database) {
   const row = await db
     .prepare(
-      "SELECT w.model AS workersModel, p.* FROM workers_ai w LEFT JOIN ai_provider p ON p.id=w.id WHERE w.id=1",
+      "SELECT w.model AS workersModel,w.fallback, p.* FROM workers_ai w LEFT JOIN ai_provider p ON p.id=w.id WHERE w.id=1",
     )
-    .first<Stored & { workersModel: string; id: number | null }>();
+    .first<
+      Stored & { workersModel: string; fallback: number; id: number | null }
+    >();
   if (!row) throw new HTTPException(500);
   return {
     custom: row.id ? row : null,
-    workersModel: Object.hasOwn(workersModels, row.workersModel)
-      ? row.workersModel
-      : "",
+    workersModel: row.workersModel,
+    fallback: !!row.fallback,
   };
 }
 const encoder = new TextEncoder();
@@ -162,9 +162,18 @@ async function chat(
   }
 }
 export async function provider(env: Bindings): Promise<Bindings> {
-  const { custom: row, workersModel } = await settings(env.DB);
+  const { custom: row, workersModel, fallback } = await settings(env.DB);
   if (!row?.enabled)
-    return workersModel ? { ...env, AI_MODEL: workersModel } : env;
+    return workersModel
+      ? {
+          ...env,
+          AI_MODEL: workersModel,
+          AI_FALLBACK:
+            fallback && workersModel !== env.AI_MODEL
+              ? env.AI_MODEL
+              : undefined,
+        }
+      : env;
   const token = await unseal(env, row);
   return {
     ...env,
@@ -177,15 +186,26 @@ export async function provider(env: Bindings): Promise<Bindings> {
 export function providerRoutes(app: App) {
   const path = "/library/provider";
   app.get(path, async (c) => {
-    const { custom: row, workersModel } = await settings(c.env.DB);
+    const { custom: row, workersModel, fallback } = await settings(c.env.DB);
     return c.json({
       workersModel,
+      fallback,
       defaultModel: c.env.AI_MODEL ?? "",
       enabled: !!row?.enabled,
       endpoint: row?.endpoint ?? "https://api.openai.com/v1",
       model: row?.model ?? "",
       configured: !!row,
     } satisfies AISettings);
+  });
+  app.get(path + "/models", async (c) => c.json(await catalog(c.env)));
+  app.post(path + "/test", async (c) => {
+    if (c.req.header("X-Leaflow-BYOK") !== "1") invalid();
+    const { workersModel } = z
+      .object({ workersModel: z.string().max(200) })
+      .strict()
+      .parse(await c.req.json());
+    await checkModel(c.env, workersModel);
+    return c.json(await probe(c.env, workersModel));
   });
   app.post(path, async (c) => {
     if (c.req.header("X-Leaflow-BYOK") !== "1") invalid();
@@ -195,11 +215,24 @@ export function providerRoutes(app: App) {
     if (workers.success) {
       const disable = db.prepare("UPDATE ai_provider SET enabled=0 WHERE id=1");
       const model = workers.data.workersModel;
+      if (model && !Object.hasOwn(workersModels, model)) {
+        await checkModel(c.env, model);
+        await probe(c.env, model);
+      }
       if (model === undefined) await disable.run();
       else
         await db.batch([
           disable,
-          db.prepare("UPDATE workers_ai SET model=? WHERE id=1").bind(model),
+          db
+            .prepare(
+              "UPDATE workers_ai SET model=?,fallback=coalesce(?,fallback) WHERE id=1",
+            )
+            .bind(
+              model,
+              workers.data.fallback === undefined
+                ? null
+                : Number(workers.data.fallback),
+            ),
         ]);
       return c.json({ ok: true });
     }

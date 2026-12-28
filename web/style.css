@@ -1409,3 +1409,27 @@ dialog:has(.offline-panel) .panel {
     grid-column: 1/4;
   }
 }
+.model-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.model-tools input {
+  flex: 1;
+  min-width: 140px;
+}
+.model-info {
+  background: var(--fog);
+  padding: 14px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+.model-info p,
+.model-info small {
+  line-height: 1.6;
+}
+.model-info .model-tools {
+  margin-top: 10px;
+}

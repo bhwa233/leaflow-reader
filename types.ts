@@ -12,7 +12,11 @@ export interface ChatOutput {
 export interface Bindings {
   DB: D1Database;
   ASSETS?: Fetcher;
-  AI?: { run(model: string, input: ChatInput): Promise<ChatOutput> };
+  AI_FALLBACK?: string;
+  AI?: {
+    models?: Ai["models"];
+    run(model: string, input: ChatInput): Promise<ChatOutput>;
+  };
   AI_MODEL?: string;
   ADMIN_EMAIL?: string;
   INITIAL_EMAIL?: string;

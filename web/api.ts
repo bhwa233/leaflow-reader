@@ -64,7 +64,9 @@ export async function request(
     headers: {
       ...scopedHeaders(),
       ...(!form && body ? { "Content-Type": "application/json" } : {}),
-      ...(path === "/library/provider" ? { "X-Leaflow-BYOK": "1" } : {}),
+      ...(path === "/library/provider" || path === "/library/provider/test"
+        ? { "X-Leaflow-BYOK": "1" }
+        : {}),
       ...(path === "/library/mcp" ? { "X-Folo-MCP": "1" } : {}),
     },
     body: form ? body : body ? JSON.stringify(body) : undefined,
@@ -88,6 +90,20 @@ export async function request(
           : "请检查条件值、正则和 HTTPS 地址，并至少选择一项动作。",
       );
   }
+  if (
+    !r.ok &&
+    path === "/library/provider" &&
+    r.status === 502 &&
+    body &&
+    typeof body === "object" &&
+    "enabled" in body &&
+    !body.enabled
+  )
+    throw Error(
+      language === "en"
+        ? "Model test failed. Previous settings kept."
+        : "模型测试失败，已保留原配置。",
+    );
   if (!r.ok)
     throw Error(
       path === "/library/provider"

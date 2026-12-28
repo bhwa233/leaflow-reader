@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, client } from "./api";
+import { tr } from "./ReaderTools";
+import { api, client, request } from "./api";
 import { workersModels } from "../workersModels";
 import { t } from "./i18n";
 
@@ -17,7 +18,26 @@ export function Provider({
   const [custom, choose] = useState<boolean>();
   const [address, edit] = useState<string>();
   const [workersModel, selectModel] = useState<string>();
+  const [search, filter] = useState("");
+  const [fallback, setFallback] = useState<boolean>();
+  const [result, report] = useState("");
   const saved = query.data;
+  const catalog = useQuery({
+    queryKey: ["worker-models"],
+    enabled: !!saved && !(custom ?? saved.enabled),
+    staleTime: 300000,
+    queryFn: async () =>
+      (await (await request("/library/provider/models")).json()) as {
+        live: boolean;
+        models: {
+          id: string;
+          name: string;
+          description: string;
+          featured: boolean;
+        }[];
+      },
+  });
+
   if (!saved)
     return query.isError ? (
       <button onClick={() => query.refetch()}>{t("加载失败，点击重试")}</button>
@@ -26,12 +46,31 @@ export function Provider({
     );
   const enabled = custom ?? saved.enabled,
     endpoint = address ?? saved.endpoint;
+  const selected = workersModel ?? saved.workersModel;
+  const active = selected || saved.defaultModel;
+  const list =
+    catalog.data?.models ??
+    Object.entries(workersModels).map(([id, name]) => ({
+      id: String(id),
+      name,
+      description: "",
+      featured: true,
+    }));
+  const current = list.find((m) => m.id === active);
+  const matches = list.filter((m) =>
+    (m.id + " " + m.name + " " + m.description)
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
+  const canFallback = !!saved.defaultModel && active !== saved.defaultModel;
   const needsKey = !saved.configured || endpoint.trim() !== saved.endpoint;
   async function refresh() {
     await client.invalidateQueries({ queryKey: ["provider"] });
     choose(undefined);
     edit(undefined);
     selectModel(undefined);
+    setFallback(undefined);
+    filter("");
   }
   return (
     <form
@@ -54,7 +93,8 @@ export function Provider({
                 }
               : {
                   enabled: false,
-                  workersModel: String(data.get("workersModel")),
+                  workersModel: selected,
+                  fallback: canFallback && (fallback ?? saved.fallback),
                 },
           );
           if (enabled) form.reset();
@@ -76,29 +116,127 @@ export function Provider({
         </select>
       </label>
       {!enabled ? (
-        <label>
-          {t("模型名称")}
-          <select
-            name="workersModel"
-            value={workersModel ?? saved.workersModel}
-            onChange={(e) => selectModel(e.target.value)}
-            style={{ maxWidth: "70%" }}
-          >
-            <option value="">
-              {t("跟随部署默认值")}
-              {saved.defaultModel &&
-                " · " +
-                  (workersModels[
-                    saved.defaultModel as keyof typeof workersModels
-                  ] ?? saved.defaultModel)}
-            </option>
-            {Object.entries(workersModels).map(([id, name]) => (
-              <option key={id} value={id} title={id}>
-                {name}
+        <>
+          <p>
+            {tr(
+              "摘要、翻译和自动分类共用一个模型。",
+              "One model for summaries, translation and automatic tagging.",
+            )}
+          </p>
+          <div className="model-tools">
+            <input
+              type="search"
+              placeholder={tr(
+                "搜索名称、厂商或模型 ID",
+                "Search model or publisher",
+              )}
+              value={search}
+              onChange={(e) => filter(e.target.value)}
+            />
+            <button
+              type="button"
+              disabled={catalog.isFetching}
+              onClick={() => catalog.refetch()}
+            >
+              {tr("刷新列表", "Refresh list")}
+            </button>
+          </div>
+          <small>
+            {catalog.isFetching
+              ? tr("正在获取模型…", "Loading models…")
+              : catalog.data?.live
+                ? tr("文本生成模型", "Text generation") + " · " + matches.length
+                : tr(
+                    "在线目录不可用，显示内置模型",
+                    "Catalog unavailable, showing built-in models",
+                  )}
+          </small>
+          <label>
+            {t("模型名称")}
+            <select
+              name="workersModel"
+              value={selected}
+              onChange={(e) => {
+                selectModel(e.target.value);
+                report("");
+                filter("");
+              }}
+              style={{ maxWidth: "70%" }}
+            >
+              <option value="">
+                {t("跟随部署默认值")} ·{" "}
+                {list.find((m) => m.id === saved.defaultModel)?.name ||
+                  saved.defaultModel}
               </option>
-            ))}
-          </select>
-        </label>
+              {selected && !matches.some((m) => m.id === selected) && (
+                <option value={selected}>{current?.name || selected}</option>
+              )}
+              {matches.map((m) => (
+                <option key={m.id} value={m.id} title={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="model-info">
+            <strong>{active}</strong>
+            {current?.description && <p>{current.description}</p>}
+            <small>
+              {tr(
+                "测试只发送简短消息，可能消耗额度。目录中的非内置模型保存前会自动测试。",
+                "Tests send a short prompt and may incur charges. Additional models are tested before saving.",
+              )}
+            </small>
+            <div className="model-tools">
+              <button
+                type="button"
+                onClick={() =>
+                  run(async () => {
+                    report("");
+                    try {
+                      const r = await (
+                        await request("/library/provider/test", {
+                          workersModel: selected,
+                        })
+                      ).json();
+                      report(
+                        tr("连接成功", "Connected") +
+                          " · " +
+                          r.elapsedMs +
+                          " ms",
+                      );
+                      return tr(
+                        "测试完成，未修改配置",
+                        "Tested without saving",
+                      );
+                    } catch {
+                      report(tr("连接失败", "Connection failed"));
+                      throw Error(
+                        tr(
+                          "模型未响应或不支持对话，请换一个模型重试。",
+                          "No chat response. Try another model.",
+                        ),
+                      );
+                    }
+                  })
+                }
+              >
+                {tr("测试连接", "Test connection")}
+              </button>
+              <span aria-live="polite">{result}</span>
+            </div>
+          </div>
+          {canFallback && (
+            <label>
+              {tr("失败时使用部署默认模型", "Retry with deployment default")}
+              <input
+                type="checkbox"
+                checked={fallback ?? saved.fallback}
+                onChange={(e) => setFallback(e.target.checked)}
+              />
+            </label>
+          )}
+        </>
       ) : (
         <>
           <p>

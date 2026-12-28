@@ -51,6 +51,54 @@ try {
     assert.equal(summary.status, 200);
   }
   assert.equal(calls, 2);
+  const model = "@cf/zai-org/glm-4.7-flash";
+  const tested = await app.request(
+    "/library/provider/test",
+    {
+      method: "POST",
+      headers: { "X-Leaflow-BYOK": "1" },
+      body: JSON.stringify({ workersModel: model }),
+    },
+    {
+      ...env,
+      AI: { run: async (id) => ({ response: id === model ? "OK" : "" }) },
+    },
+  );
+  assert.equal(tested.status, 200);
+  assert.equal(
+    await db.prepare("SELECT model FROM workers_ai").first("model"),
+    "",
+  );
+  const attempts: string[] = [];
+  const failover = {
+    ...env,
+    AI: {
+      run: async (id: string) => {
+        attempts.push(id);
+        return { response: id === "mock" ? "fallback" : "" };
+      },
+    },
+  };
+  await db
+    .prepare("UPDATE workers_ai SET model=?,fallback=1")
+    .bind(model)
+    .run();
+  const failedOver = await app.request(
+    "/ai/summary?id=2&language=ja",
+    {},
+    failover,
+  );
+  assert.equal(
+    ((await failedOver.json()) as { data: string }).data,
+    "fallback",
+  );
+  assert.deepEqual(attempts, [model, "mock"]);
+  await db.exec("UPDATE workers_ai SET fallback=0");
+  assert.equal(
+    (await app.request("/ai/summary?id=2&language=ja", {}, failover)).status,
+    502,
+  );
+  await db.exec("UPDATE workers_ai SET model=''");
   const r = await app.request(
     "/ai/translation/batch",
     {
