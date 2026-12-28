@@ -97,7 +97,7 @@ export function SettingsCenter({
     setMenu(false);
     setQuery("");
     setActive(name);
-    const el = target ?? block;
+    const el = target?.tagName === "H2" ? block : (target ?? block);
     const details = el.closest("details");
     if (details) details.open = true;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -106,11 +106,11 @@ export function SettingsCenter({
         root.scrollTop +
         el.getBoundingClientRect().top -
         root.getBoundingClientRect().top -
-        (target ? 60 : 0),
+        (el === block ? 0 : 60),
       behavior: instant || reduced ? "instant" : "smooth",
     });
     if (target) {
-      el.tabIndex = -1;
+      if (el.tabIndex < 0) el.tabIndex = -1;
       el.focus({ preventScroll: true });
       el.animate(
         [
