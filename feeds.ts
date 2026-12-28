@@ -6,8 +6,26 @@ import { render, escapeHTML } from "./rich.ts";
 import { decodeHTML } from "entities";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { HTTPException } from "hono/http-exception";
+export const MAX_FEED_BYTES = 5_000_000;
 export function invalid(message = "Invalid input"): never {
   throw new HTTPException(400, { message });
+}
+export async function hubBase(env: Pick<Bindings, "DB" | "RSSHUB_BASE">) {
+  const base = await env.DB.prepare(
+    "SELECT base FROM hub_config",
+  ).first<string>("base");
+  return (base ?? env.RSSHUB_BASE ?? "").trim().replace(/\/+$/, "") || null;
+}
+export function rewriteRsshub(url: string, base: string | null | undefined) {
+  const target = base?.trim().replace(/\/+$/, "");
+  if (!target) return url;
+  const parsed = URL.parse(url);
+  if (!parsed || parsed.hostname !== "rsshub.app") return url;
+  return target + parsed.pathname + parsed.search;
+}
+async function resolveFetchUrl(url: string, env: Bindings) {
+  if (URL.parse(url)?.hostname !== "rsshub.app") return url;
+  return rewriteRsshub(url, await hubBase(env));
 }
 export function source(
   input: unknown,
@@ -165,7 +183,8 @@ export async function fetchFeed(
   });
   if (previous?.etag) headers.set("If-None-Match", previous.etag);
   if (previous?.modified) headers.set("If-Modified-Since", previous.modified);
-  const result = await load(url, env, headers, !!previous);
+  const fetchUrl = await resolveFetchUrl(url, env);
+  const result = await load(fetchUrl, env, headers, !!previous);
   if (!result) return null;
   const parsed = parse(result.raw, result.target, env.SHOW_IMAGES !== "false");
   parsed.feed.url = url;
@@ -198,7 +217,7 @@ export async function load(
     const decoder = new TextDecoder();
     for await (const chunk of r.body) {
       size += chunk.length;
-      if (size > 1500000) invalid("Feed exceeds size limit");
+      if (size > MAX_FEED_BYTES) invalid("Feed exceeds size limit");
       raw += decoder.decode(chunk, { stream: true });
     }
     return {
@@ -214,8 +233,9 @@ export async function load(
 // Check the response before parsing it as a feed. Only follow advertised
 // alternatives, using the same URL and redirect policy as direct feeds.
 export async function discover(url: string, env: Bindings) {
+  const fetchUrl = await resolveFetchUrl(url, env);
   const page = await load(
-    url,
+    fetchUrl,
     env,
     new Headers({
       Accept:
@@ -262,8 +282,6 @@ export async function discover(url: string, env: Bindings) {
 export async function subscriptionUrl(input: unknown, env: Bindings) {
   if (typeof input !== "string" || !input.trim().startsWith("rsshub://"))
     return source(input, env);
-  const base = await env.DB.prepare(
-    "SELECT base FROM hub_config",
-  ).first<string>("base");
+  const base = await hubBase(env);
   return source(input, base ? { ...env, RSSHUB_BASE: base } : env);
 }

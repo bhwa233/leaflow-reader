@@ -133,7 +133,7 @@ export function FeedManager({
         <summary>RSSHub · {t("实例与批量切换")}</summary>
         <small>
           {t(
-            "保存仅影响新增的 rsshub:// 订阅。检查会将所选 rsshub.app 路径发送至此实例，未勾选时检查当前筛选范围。",
+            "保存后会自动用于新增的 rsshub:// 订阅及未单独修改抓取地址的 rsshub.app 订阅。检查会将所选 rsshub.app 路径发送至此实例，未勾选时检查当前筛选范围。",
           )}
         </small>
         <input

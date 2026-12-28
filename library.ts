@@ -140,11 +140,17 @@ export function library(app: App) {
     else {
       const url = new URL(source(base, c.env));
       if (url.protocol !== "https:" || url.search) invalid();
-      await sql(
-        c.env.DB,
-        "INSERT OR REPLACE INTO hub_config VALUES(1,?)",
-        url.href.replace(/\/+$/, ""),
-      ).run();
+      await c.env.DB.batch([
+        sql(
+          c.env.DB,
+          "INSERT OR REPLACE INTO hub_config VALUES(1,?)",
+          url.href.replace(/\/+$/, ""),
+        ),
+        sql(
+          c.env.DB,
+          "UPDATE feeds SET next=0 WHERE active=1 AND fetch_url IS NULL AND (url LIKE 'https://rsshub.app/%' OR url LIKE 'http://rsshub.app/%')",
+        ),
+      ]);
     }
     return c.json({ ok: true });
   });

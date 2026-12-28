@@ -23,8 +23,8 @@ const english = {
   已切换: "Switched",
   可用: "Available",
   实例与批量切换: "Instance and bulk switch",
-  "保存仅影响新增的 rsshub:// 订阅。检查会将所选 rsshub.app 路径发送至此实例，未勾选时检查当前筛选范围。":
-    "Saving affects new rsshub:// feeds only. Testing sends selected rsshub.app paths to this instance, or all matching paths in the current filter when none are selected.",
+  "保存后会自动用于新增的 rsshub:// 订阅及未单独修改抓取地址的 rsshub.app 订阅。检查会将所选 rsshub.app 路径发送至此实例，未勾选时检查当前筛选范围。":
+    "Saving applies automatically to new rsshub:// feeds and existing rsshub.app feeds without a custom fetch URL. Testing sends selected rsshub.app paths to this instance, or all matching paths in the current filter when none are selected.",
   保存实例: "Save instance",
   检查地址: "Test URLs",
   切换可用源: "Switch verified feeds",

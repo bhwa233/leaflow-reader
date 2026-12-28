@@ -247,9 +247,14 @@ export async function refresh(env: Bindings, f: FeedRow) {
         ? err.message
         : err.name === "TimeoutError"
           ? "请求超时"
-          : "status" in err && err.status === 400
-            ? "订阅格式或地址无效"
-            : "无法连接订阅源",
+          : err.message === "Feed exceeds size limit"
+            ? "订阅源体积超限"
+            : err.message === "Invalid XML" ||
+                err.message === "RSS, Atom or JSON Feed required"
+              ? "订阅格式无效"
+              : "status" in err && err.status === 400
+                ? "订阅格式或地址无效"
+                : "无法连接订阅源",
       Date.now() + Math.min(86400, 900 * 2 ** f.failures) * 1000,
       f.id,
     ).run();

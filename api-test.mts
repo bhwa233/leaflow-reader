@@ -24,7 +24,13 @@ const fixture = http.createServer((r, res) => {
     res.writeHead(302, { Location: "http://127.0.0.1/x" });
     return res.end();
   }
-  if (r.url === "/too-big") return res.end("x".repeat(1500001));
+  if (r.url === "/too-big") return res.end("x".repeat(5000001));
+  if (r.url === "/large-ok")
+    return res.end(
+      '<feed xmlns="http://www.w3.org/2005/Atom"><title>Large</title><entry><id>big1</id><title>Big</title><summary>' +
+        "a".repeat(1700000) +
+        "</summary><updated>2025-02-03T00:00:00Z</updated></entry></feed>",
+    );
   // Some feed providers (e.g. V2EX) challenge unidentified clients.
   if (
     (r.url === "/atom" || r.url === "/demo.xml") &&
@@ -489,9 +495,61 @@ try {
       r.succeeded,
     ]),
   );
+  const rsshubRowId = "100000000000000999";
+  await db
+    .prepare(
+      "INSERT INTO feeds(id,url,title,siteUrl,created,next,failures,error) VALUES (?,?,?,?,?,9999999999999,3,'Feed HTTP 403')",
+    )
+    .bind(
+      rsshubRowId,
+      "https://rsshub.app/atom",
+      "RSSHub Atom",
+      "https://rsshub.app/atom",
+      new Date().toISOString(),
+    )
+    .run();
   await call("/library/hub", "PUT", { base: "http://localhost" }, 400);
   await call("/library/hub", "PUT", { base: "https://example.org/" });
   assert.equal((await call("/library/hub")).base, "https://example.org");
+  assert.equal(
+    await db
+      .prepare("SELECT next FROM feeds WHERE id=?")
+      .bind(rsshubRowId)
+      .first("next"),
+    0,
+  );
+  await call("/feeds/refresh?id=" + rsshubRowId);
+  const rewritten = await db
+    .prepare("SELECT url,fetch_url,failures,error FROM feeds WHERE id=?")
+    .bind(rsshubRowId)
+    .first<{
+      url: string;
+      fetch_url: string | null;
+      failures: number;
+      error: string | null;
+    }>();
+  assert.deepEqual(rewritten, {
+    url: "https://rsshub.app/atom",
+    fetch_url: null,
+    failures: 0,
+    error: null,
+  });
+  await db.prepare("DELETE FROM feeds WHERE id=?").bind(rsshubRowId).run();
+  const largeFeed = (await follow("https://example.org/large-ok")).feed;
+  assert.equal(largeFeed.title, "Large");
+  await db
+    .prepare("UPDATE feeds SET fetch_url=? WHERE id=?")
+    .bind("https://example.org/too-big", largeFeed.id)
+    .run();
+  await call("/feeds/refresh?id=" + largeFeed.id, "GET", undefined, 502);
+  assert.equal(
+    await db
+      .prepare("SELECT error FROM feeds WHERE id=?")
+      .bind(largeFeed.id)
+      .first("error"),
+    "订阅源体积超限",
+  );
+  await db.prepare("DELETE FROM feeds WHERE id=?").bind(largeFeed.id).run();
   const repair = { id: atom.id, url: "https://example.org/atom", apply: false };
   await call("/library/repair", "POST", repair);
   await call(
