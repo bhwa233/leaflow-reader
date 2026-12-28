@@ -55,7 +55,8 @@ export function SettingsCenter({
   busy,
   note,
   editor,
-  openFeeds,
+  openEditor,
+  canLeave,
   back,
   children,
 }: {
@@ -65,12 +66,12 @@ export function SettingsCenter({
   busy: boolean;
   note: string;
   editor: string;
-  openFeeds: () => void;
+  openEditor: (name: string) => void;
+  canLeave: () => boolean;
   back: () => void;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
-    detail = useRef<HTMLDialogElement>(null),
     content = useRef<HTMLDivElement>(null),
     search = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState(initial),
@@ -90,15 +91,16 @@ export function SettingsCenter({
       {busy ? t("处理中…") : visible}
     </output>
   );
-  const managingFeeds = editor === t("订阅管理");
+  const feedPage = editor === t("订阅管理");
   function navigate(name: string, target?: HTMLElement) {
     setMenu(false);
     setQuery("");
-    if (name === t("订阅管理")) {
-      openFeeds();
+    if (name === editor || !canLeave()) return;
+    if (name === t("订阅管理") || name === tr("自动化", "Automation")) {
+      openEditor(name);
       return;
     }
-    if (managingFeeds) {
+    if (editor) {
       back();
       requestAnimationFrame(() => jump(name, target, true));
     } else jump(name, target);
@@ -140,14 +142,12 @@ export function SettingsCenter({
     dialog.current?.showModal();
     jump(initial, undefined, true);
   }, [initial]);
-  useLayoutEffect(() => {
-    if (editor) detail.current?.showModal();
-  }, [editor]);
+
   useEffect(() => {
     document
       .querySelector(".settings-nav [aria-current]")
       ?.scrollIntoView({ block: "nearest" });
-  }, [active, menu, managingFeeds]);
+  }, [active, menu, editor]);
   function track() {
     const root = content.current!;
     const top = root.getBoundingClientRect().top;
@@ -169,14 +169,14 @@ export function SettingsCenter({
         e.preventDefault();
         if (query) setQuery("");
         else if (menu) setMenu(false);
-        else if (managingFeeds) back();
+        else if (!canLeave()) return;
+        else if (editor) back();
         else close();
       }}
       onClick={(e) => {
-        if (e.target === dialog.current) close();
+        if (e.target === dialog.current && canLeave()) close();
       }}
       onKeyDown={(e) => {
-        if (editor && !managingFeeds) return;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
           e.preventDefault();
           setMenu(false);
@@ -205,7 +205,9 @@ export function SettingsCenter({
           <button
             className="settings-close"
             aria-label={dismiss}
-            onClick={close}
+            onClick={() => {
+              if (canLeave()) close();
+            }}
           >
             <X />
           </button>
@@ -278,9 +280,7 @@ export function SettingsCenter({
                 {sections[i - 1]?.group !== group && <small>{group}</small>}
                 <button
                   aria-current={
-                    name === (managingFeeds ? editor : active)
-                      ? "location"
-                      : undefined
+                    name === (editor || active) ? "location" : undefined
                   }
                   onClick={() => navigate(name)}
                 >
@@ -296,7 +296,7 @@ export function SettingsCenter({
         </div>
         <div
           className="settings-content"
-          hidden={managingFeeds}
+          hidden={!!editor}
           ref={content}
           onScroll={track}
           onPointerDown={() => {
@@ -319,9 +319,9 @@ export function SettingsCenter({
             ))}
           </fieldset>
         </div>
-        {managingFeeds && (
+        {editor && (
           <fieldset
-            className="feed-page"
+            className={feedPage ? "feed-page" : "automation-page"}
             disabled={busy}
             onPointerDown={() => {
               setMenu(false);
@@ -331,34 +331,8 @@ export function SettingsCenter({
             {children}
           </fieldset>
         )}
-        {(!editor || managingFeeds) && status}
+        {status}
       </div>
-      {editor && !managingFeeds && (
-        <dialog
-          ref={detail}
-          className="settings-detail"
-          aria-label={editor}
-          onCancel={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            back();
-          }}
-          onClick={(e) => {
-            if (e.target === detail.current) back();
-          }}
-        >
-          <div>
-            <div className="setting-actions">
-              <h2>{editor}</h2>
-              <button aria-label={dismiss} onClick={back}>
-                <X />
-              </button>
-            </div>
-            <fieldset disabled={busy}>{children}</fieldset>
-            {status}
-          </div>
-        </dialog>
-      )}
     </dialog>
   );
 }

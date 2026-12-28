@@ -156,6 +156,8 @@ export type Row = {
   collections?: { createdAt?: string };
 };
 export type Prefs = {
+  accentColor?:
+    "default" | "teal" | "blue" | "purple" | "rose" | "orange" | "green";
   interfaceSize?: "small" | "standard" | "large";
   tags?: Record<string, string[]>;
   hideEmpty?: boolean;

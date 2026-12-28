@@ -21,7 +21,8 @@ const css = await postcss([
   tailwind({ content: ["./web/*.tsx"], corePlugins: { preflight: false } }),
 ]).process(
   readFileSync("web/style.css", "utf8") +
-    readFileSync("web/settings.css", "utf8"),
+    readFileSync("web/settings.css", "utf8") +
+    readFileSync("web/automation.css", "utf8"),
   { from: "web/style.css" },
 );
 writeFileSync(dir + "/dev.css", css.css);

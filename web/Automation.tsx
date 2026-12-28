@@ -1,4 +1,25 @@
-import { useEffect, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Bell,
+  ChevronDown,
+  Copy,
+  EyeOff,
+  History,
+  ListFilter,
+  Plus,
+  RefreshCw,
+  Rss,
+  Trash2,
+  Workflow,
+  Zap,
+  Tags,
+  Webhook,
+  TextCursorInput,
+  ScanSearch,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { request, date, type Feed } from "./api";
 import { tr } from "./ReaderTools";
@@ -136,6 +157,7 @@ function DevicePush({ run }: Pick<Props, "run">) {
     });
   return supported ? (
     <button type="button" onClick={toggle}>
+      <Bell />
       {active
         ? tr("关闭本设备推送", "Disable push on this device")
         : tr("启用本设备推送", "Enable push on this device")}
@@ -144,15 +166,85 @@ function DevicePush({ run }: Pick<Props, "run">) {
     <small>{tr("当前浏览器不支持 Web Push", "Web Push unavailable")}</small>
   );
 }
-export function Automation({ feeds, run, changed }: Props) {
-  const query = useAutomation(),
-    data = query.data;
-  const [draft, set] = useState<Rule>(),
-    [hits, preview] = useState<Hit[]>(),
+export function confirmDiscard() {
+  return confirm(
+    tr("放弃尚未保存的规则修改？", "Discard unsaved changes to this rule?"),
+  );
+}
+
+function summary(r: Rule) {
+  const c = r.conditions[0];
+  const value =
+    c.field === "status"
+      ? c.value === "read"
+        ? tr("已读", "Read")
+        : tr("已收藏", "Starred")
+      : c.value;
+  const when =
+    [fields[c.field], ops[c.op], value].join(" ") +
+    (r.conditions.length > 1 ? " +" + (r.conditions.length - 1) : "");
+  const then = [
+    ...r.actions.map((a) => labels[a]),
+    ...r.tags.map((v) => "#" + v),
+    r.rewrites?.length && tr("内容重写", "Rewrite"),
+    (r.webhook || r.webhooks?.length) && "Webhook",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return { when, then };
+}
+
+function normalize(rule: Rule): Rule {
+  return rule.match === "any"
+    ? {
+        ...rule,
+        match: "all",
+        conditions: rule.conditions.map((c, i) => ({ ...c, group: i })),
+      }
+    : rule;
+}
+
+const pages = [
+  [tr("规则", "Rules"), Workflow],
+  [tr("隐藏的文章", "Hidden articles"), EyeOff],
+  [tr("执行记录", "Activity"), History],
+] as const;
+
+export function Automation({
+  feeds,
+  run,
+  changed,
+  setDirty,
+}: Props & { setDirty: (dirty: boolean) => void }) {
+  const query = useAutomation();
+  const [selected, select] = useState(""),
+    [draft, set] = useState<Rule>(),
+    [tags, tag] = useState(""),
+    [tab, switchTab] = useState(0),
+    [collapsed, collapse] = useState(false);
+  const [hits, preview] = useState<Hit[]>(),
     [offset, page] = useState(0),
-    [more, next] = useState(false),
-    [hidden, show] = useState<Hit[]>(),
-    [tags, tag] = useState("");
+    [more, next] = useState(false);
+  const hidden = useQuery({
+    queryKey: ["hidden-articles"],
+    enabled: tab === 1,
+    queryFn: async () =>
+      (await (await request(path + "/hidden")).json()).items as Hit[],
+  });
+  const workspace = useRef<HTMLDivElement>(null);
+  const activeId = draft?.id ?? selected;
+  useEffect(() => {
+    if (activeId)
+      workspace.current
+        ?.querySelector(".rule-item[aria-current]")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [activeId, tab]);
+  const dirty = !!draft;
+  useEffect(() => {
+    setDirty(dirty);
+    return () => setDirty(false);
+  }, [dirty, setDirty]);
+  const data = query.data;
   if (!data)
     return (
       <button onClick={() => query.refetch()}>
@@ -160,43 +252,46 @@ export function Automation({ feeds, run, changed }: Props) {
       </button>
     );
   const rules = data.rules;
-  function edit(r?: Rule) {
-    set(
-      r?.match === "any"
-        ? {
-            ...r,
-            match: "all",
-            conditions: r.conditions.map((c, i) => ({ ...c, group: i })),
-          }
-        : r,
-    );
-    tag(r?.tags.join(", ") || "");
-    preview(undefined);
-    page(0);
-  }
-  const patch = (p: Partial<Rule>) => {
-    if (draft) set({ ...draft, ...p });
-    preview(undefined);
-  };
-  const save = (list: Rule[]) =>
-    run(async () => {
-      await saveConfig({ ...data, rules: list } as Config);
-      await query.refetch();
-      edit();
-      changed();
-    });
-  const move = (i: number, d: number) => {
-    const list = [...rules];
-    list.splice(i + d, 0, ...list.splice(i, 1));
-    return save(list);
-  };
-  const current = () => ({
-    ...draft!,
-    tags: tags
+  const saved = rules.find((x) => x.id === selected) ?? rules[0];
+  const r = draft ?? (saved && normalize(saved));
+  const index = rules.findIndex((x) => x.id === r?.id);
+  const tagText = draft ? tags : (r?.tags.join(", ") ?? "");
+  const list = r && index < 0 ? [...rules, r] : rules;
+  const current = (): Rule => ({
+    ...r,
+    tags: tagText
       .split(/[,，]/)
       .map((v) => v.trim())
       .filter(Boolean),
   });
+  function edit(id: string, item?: Rule) {
+    select(id);
+    set(item);
+    tag(item?.tags.join(", ") || "");
+    preview(undefined);
+    collapse(false);
+  }
+  function create() {
+    if (dirty && !confirmDiscard()) return;
+    edit(saved?.id ?? "", fresh());
+  }
+  function patch(p: Partial<Rule>) {
+    if (!draft) tag(tagText);
+    set({ ...r, ...p });
+    preview(undefined);
+  }
+  const save = (list: Rule[], id: string) =>
+    run(async () => {
+      await saveConfig({ ...data, rules: list });
+      await query.refetch();
+      edit(id);
+      changed();
+    });
+  const move = (d: number) => {
+    const list = [...rules];
+    list.splice(index + d, 0, ...list.splice(index, 1));
+    return save(list, r.id);
+  };
   const test = (start: number, ids?: string[]) =>
     run(async () => {
       const res = (await (
@@ -215,181 +310,375 @@ export function Automation({ feeds, run, changed }: Props) {
       page(start);
       next(res.count === 20);
     });
-  const hiddenList = async () =>
-    show((await (await request(path + "/hidden")).json()).items);
-  if (!draft)
-    return (
-      <div className="automation">
-        <DevicePush run={run} />
-        <small>
-          {tr(
-            "新文章按顺序匹配所有已启用规则。标签合并，优先展示第一项 AI 阅读动作。搜索 #标签 可查找文章。",
-            "All enabled rules run on new articles in order. Tags merge. The first AI reading action opens by default. Search #tag to find articles.",
-          )}
-        </small>
-        <button className="primary" onClick={() => edit(fresh())}>
-          ＋ {tr("新建规则", "New rule")}
-        </button>
-        {rules.map((r, i) => (
-          <div className="rule-box" key={r.id}>
-            <label>
-              <input
-                type="checkbox"
-                checked={r.enabled}
-                onChange={() =>
-                  save(
-                    rules.map((x) =>
-                      x === r ? { ...r, enabled: !r.enabled } : x,
-                    ),
-                  )
-                }
-              />
-              <strong>{r.name}</strong>
-            </label>
-            <small>
-              {r.conditions.length}{" "}
-              {r.match === "any"
-                ? "OR"
-                : r.conditions.some((c) => c.group)
-                  ? "AND / OR"
-                  : "AND"}{" "}
-              →{" "}
-              {[
-                ...r.actions.map((a) => labels[a]),
-                ...r.tags.map((t) => "#" + t),
-                (r.webhook || r.webhooks?.length) && "Webhook",
-                r.rewrites?.length && tr("内容重写", "Rewrite"),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </small>
-            <div className="feed-actions">
-              <button onClick={() => edit(r)}>{tr("编辑", "Edit")}</button>
-              <button
-                onClick={() =>
-                  edit({
-                    ...r,
-                    id: crypto.randomUUID(),
-                    name: r.name + " (2)",
-                    enabled: false,
-                  })
-                }
-              >
-                {tr("复制", "Duplicate")}
-              </button>
-              <button disabled={!i} onClick={() => move(i, -1)}>
-                ↑
-              </button>
-              <button
-                disabled={i === rules.length - 1}
-                onClick={() => move(i, 1)}
-              >
-                ↓
-              </button>
-              <button
-                onClick={() =>
-                  confirm(
-                    tr(
-                      "删除规则？已执行的动作不会撤回。",
-                      "Delete rule? Past actions remain.",
-                    ),
-                  ) && save(rules.filter((x) => x !== r))
-                }
-              >
-                {tr("删除", "Delete")}
-              </button>
-            </div>
-          </div>
-        ))}
-        <details
-          onToggle={(e) => {
-            if (e.currentTarget.open) void run(hiddenList);
-          }}
-        >
-          <summary>
-            {tr("隐藏的文章 · 最近 50 篇", "Hidden articles · latest 50")}
-          </summary>
-          {hidden?.map((h) => (
-            <div key={h.id}>
-              {h.title}{" "}
-              <button
-                onClick={() =>
-                  run(async () => {
-                    await request(path + "/show", { id: h.id });
-                    await hiddenList();
-                    changed();
-                  })
-                }
-              >
-                {tr("恢复显示", "Unhide")}
-              </button>
-            </div>
-          ))}
-        </details>
-        <details>
-          <summary>{tr("最近执行记录", "Recent activity")}</summary>
-          <button onClick={() => query.refetch()}>
-            {tr("刷新", "Refresh")}
-          </button>
-          {data.logs.map((l) => (
-            <div className="rule-box" key={l.id}>
-              <small>
-                {date(l.created)} ·{" "}
-                {rules.find((r) => r.id === l.rule)?.name || "—"} · {l.kind} ·{" "}
-                {l.state}
-                {l.error && " · " + l.error + " (" + l.attempts + "/3)"}
-              </small>
-              {l.title}
-            </div>
-          ))}
-        </details>
-      </div>
-    );
-  const r = draft;
+  const newRule = (
+    <button className="primary" onClick={create}>
+      <Plus />
+      {tr("新建规则", "New rule")}
+    </button>
+  );
   return (
-    <form
-      className="automation"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const item = current();
-        if (
-          (item.webhook || item.webhooks?.length) &&
-          !confirm(
-            tr(
-              "确认向所填地址发送文章数据？勾选完整数据会包含正文和附件。",
-              "Send matched articles to these endpoints, including content and attachments if selected?",
-            ),
-          )
-        )
-          return;
-        void save(
-          rules.some((x) => x.id === item.id)
-            ? rules.map((x) => (x.id === item.id ? item : x))
-            : [...rules, item],
-        );
-      }}
-    >
-      <input
-        autoFocus
-        required
-        maxLength={80}
-        placeholder={tr("规则名称", "Rule name")}
-        value={r.name}
-        onChange={(e) => patch({ name: e.target.value })}
-      />
-      <label>
-        <input
-          type="checkbox"
-          checked={r.enabled}
-          onChange={(e) => patch({ enabled: e.target.checked })}
-        />
-        {tr("启用规则", "Enabled")}
-      </label>
-      <details>
+    <div className="automation">
+      <div className="auto-heading">
+        <h2>{autoTab}</h2>
+        <DevicePush run={run} />
+      </div>
+      <div className="auto-tabs">
+        {pages.map(([title, Icon], i) => (
+          <button
+            key={title}
+            aria-pressed={tab === i}
+            onClick={() => switchTab(i)}
+          >
+            <Icon />
+            {title}
+            {i === 0 && <span>{rules.length}</span>}
+          </button>
+        ))}
+      </div>
+      {tab === 1 ? (
+        <div className="auto-history">
+          <h3>
+            {tr("隐藏的文章 · 最近 50 篇", "Hidden articles · latest 50")}
+          </h3>
+          {hidden.isError ? (
+            <button onClick={() => hidden.refetch()}>
+              {tr("重试", "Retry")}
+            </button>
+          ) : hidden.isPending ? (
+            <p>{tr("加载中…", "Loading…")}</p>
+          ) : hidden.data.length === 0 ? (
+            <p>{tr("暂无隐藏文章", "No hidden articles")}</p>
+          ) : (
+            hidden.data.map((h) => (
+              <div key={h.id}>
+                <span>{h.title}</span>
+                <button
+                  onClick={() =>
+                    run(async () => {
+                      await request(path + "/show", { id: h.id });
+                      await hidden.refetch();
+                      changed();
+                    })
+                  }
+                >
+                  {tr("恢复显示", "Unhide")}
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      ) : tab === 2 ? (
+        <div className="auto-history">
+          <div>
+            <h3>{tr("最近执行记录", "Recent activity")}</h3>
+            <button onClick={() => query.refetch()}>
+              <RefreshCw />
+              {tr("刷新", "Refresh")}
+            </button>
+          </div>
+          {!data.logs.length && (
+            <p>{tr("暂无执行记录", "No recent activity")}</p>
+          )}
+          {data.logs.map((l) => (
+            <div key={l.id}>
+              <span>
+                <small>
+                  {date(l.created)} ·{" "}
+                  {rules.find((x) => x.id === l.rule)?.name || "—"} · {l.kind} ·{" "}
+                  {l.state}{" "}
+                  {l.error && " · " + l.error + " (" + l.attempts + "/3)"}
+                </small>
+                {l.title}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : !r ? (
+        <div className="auto-empty">
+          <Workflow />
+          <h3>{tr("创建第一条自动化规则", "Create your first rule")}</h3>
+          <p>
+            {tr(
+              "为新文章设置匹配条件，自动收藏、添加标签或生成摘要。",
+              "Match new articles to automatically star, tag or summarize them.",
+            )}
+          </p>
+          {newRule}
+        </div>
+      ) : (
+        <div
+          ref={workspace}
+          className={"rule-workspace" + (collapsed ? " collapsed" : "")}
+        >
+          <div className="rule-list">
+            <div className="rule-add">{newRule}</div>
+            {list.map((item, i) => {
+              const active = r.id === item.id;
+              const rule = active ? current() : item;
+              const { when, then } = summary(rule);
+              return (
+                <button
+                  className="rule-item"
+                  key={item.id}
+                  style={{ order: i * 2 }}
+                  aria-current={active ? "true" : undefined}
+                  onClick={() => {
+                    if (active) {
+                      collapse(!collapsed);
+                      return;
+                    }
+                    if (!dirty || confirmDiscard()) edit(item.id);
+                  }}
+                >
+                  <strong>
+                    <span
+                      className={"rule-dot" + (rule.enabled ? " enabled" : "")}
+                      title={
+                        rule.enabled
+                          ? tr("已启用", "Enabled")
+                          : tr("已停用", "Disabled")
+                      }
+                    />
+                    {rule.name || tr("未命名规则", "Untitled rule")}
+                    {active && dirty && " *"}
+                    <ChevronDown />
+                  </strong>
+                  <small>{when}</small>
+                  <small>
+                    → {then || tr("尚未选择动作", "No actions yet")}
+                  </small>
+                </button>
+              );
+            })}
+            <small className="rule-help">
+              {tr(
+                "新文章按列表顺序执行所有匹配的规则。标签会合并，优先展示首个 AI 阅读动作。",
+                "Rules run in order on new articles. Tags merge. The first AI reading action takes priority.",
+              )}
+            </small>
+          </div>
+          <form
+            className="rule-editor"
+            key={r.id}
+            style={{ order: (index < 0 ? rules.length : index) * 2 + 1 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const item = current();
+              if (
+                (item.webhook || item.webhooks?.length) &&
+                !confirm(
+                  tr(
+                    "确认向所填地址发送文章数据？勾选完整数据会包含正文和附件。",
+                    "Send matched articles to these endpoints, including content and attachments if selected?",
+                  ),
+                )
+              )
+                return;
+              void save(
+                rules.some((x) => x.id === item.id)
+                  ? rules.map((x) => (x.id === item.id ? item : x))
+                  : [...rules, item],
+                item.id,
+              );
+            }}
+          >
+            <div className="rule-toolbar">
+              <input
+                required
+                autoFocus={index < 0}
+                maxLength={80}
+                aria-label={tr("规则名称", "Rule name")}
+                placeholder={tr("规则名称", "Rule name")}
+                value={r.name}
+                onChange={(e) => patch({ name: e.target.value })}
+              />
+              <label className="rule-enable">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={r.enabled}
+                  onChange={(e) => patch({ enabled: e.target.checked })}
+                />
+                {tr("启用规则", "Enabled")}
+              </label>
+              {index >= 0 && (
+                <div className="rule-commands">
+                  <button
+                    type="button"
+                    title={tr("上移", "Move up")}
+                    disabled={dirty || index === 0}
+                    onClick={() => move(-1)}
+                  >
+                    <ArrowUp />
+                  </button>
+                  <button
+                    type="button"
+                    title={tr("下移", "Move down")}
+                    disabled={dirty || index === rules.length - 1}
+                    onClick={() => move(1)}
+                  >
+                    <ArrowDown />
+                  </button>
+                  <button
+                    type="button"
+                    title={tr("复制", "Duplicate")}
+                    disabled={dirty}
+                    onClick={() =>
+                      edit(r.id, {
+                        ...r,
+                        id: crypto.randomUUID(),
+                        name: r.name.slice(0, 76) + " (2)",
+                        enabled: false,
+                      })
+                    }
+                  >
+                    <Copy />
+                  </button>
+                  <button
+                    type="button"
+                    title={tr("删除", "Delete")}
+                    className="rule-delete"
+                    onClick={() => {
+                      if (
+                        confirm(
+                          tr(
+                            "删除规则？已执行的动作不会撤回。",
+                            "Delete rule? Past actions remain.",
+                          ),
+                        )
+                      )
+                        void save(
+                          rules.filter((x) => x.id !== r.id),
+                          rules[index - 1]?.id ?? "",
+                        );
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              )}
+            </div>
+            <div className="rule-scroll" hidden={!!hits}>
+              <div className="rule-columns">
+                <RuleConditions r={r} feeds={feeds} patch={patch} />
+                <RuleActions
+                  r={r}
+                  patch={patch}
+                  tagText={tagText}
+                  onTags={(value) => {
+                    if (!draft) set(r);
+                    tag(value);
+                    preview(undefined);
+                  }}
+                />
+              </div>{" "}
+              <small>
+                {tr(
+                  "至少选择一个动作、标签或 Webhook。历史批量执行只处理本地动作，不发送通知或 Webhook。",
+                  "Choose an action, tag or webhook. History only applies local actions.",
+                )}
+              </small>
+            </div>{" "}
+            {hits && (
+              <div className="rule-preview">
+                <div className="preview-title">
+                  <button type="button" onClick={() => preview(undefined)}>
+                    <X />
+                    {tr("返回编辑", "Back to rule")}
+                  </button>
+                  <strong>
+                    {tr("匹配", "Matched")} {hits.length} · {tr("第", "Page ")}
+                    {1 + offset / 20}
+                  </strong>
+                </div>
+                {hits.map((h) => (
+                  <p key={h.id}>
+                    {h.source} · {h.title}
+                  </p>
+                ))}
+                <div className="feed-actions">
+                  <button
+                    type="button"
+                    disabled={!offset}
+                    onClick={() => test(offset - 20)}
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!more}
+                    onClick={() => test(offset + 20)}
+                  >
+                    →
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      !hits.length ||
+                      (!current().tags.length &&
+                        !r.rewrites?.length &&
+                        !r.actions.some((a) =>
+                          ["read", "star", "hide", "full", "original"].includes(
+                            a,
+                          ),
+                        ))
+                    }
+                    onClick={() =>
+                      confirm(
+                        tr(
+                          "仅对本页匹配文章执行本地动作？",
+                          "Apply local actions to these matches?",
+                        ),
+                      ) &&
+                      test(
+                        0,
+                        hits.map((h) => h.id),
+                      )
+                    }
+                  >
+                    {tr("对本页执行", "Apply to page")}
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="rule-footer">
+              <button type="button" onClick={() => test(0)}>
+                <ScanSearch />
+                {tr("预览匹配", "Preview")}
+              </button>
+              {dirty && (
+                <button type="button" onClick={() => edit(saved?.id || "")}>
+                  {tr("取消", "Cancel")}
+                </button>
+              )}
+              <button className="primary" disabled={!dirty}>
+                {tr("保存规则", "Save rule")}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type RuleFields = { r: Rule; patch: (p: Partial<Rule>) => void };
+function RuleConditions({ r, feeds, patch }: RuleFields & { feeds: Feed[] }) {
+  return (
+    <section className="rule-when">
+      <h3>
+        <ListFilter />
+        {tr("匹配条件", "When")}
+      </h3>
+      <details className="rule-scope">
         <summary>
-          {r.feeds.length
-            ? tr("指定订阅", "Selected feeds") + " · " + r.feeds.length
-            : tr("全部订阅", "All feeds")}
+          <Rss />
+          <span>
+            {r.feeds.length
+              ? tr("指定订阅", "Selected feeds") + " · " + r.feeds.length
+              : tr("全部订阅", "All feeds")}
+          </span>
+          <ChevronDown />
         </summary>
         <button type="button" onClick={() => patch({ feeds: [] })}>
           {tr("清除限制", "Clear selection")}
@@ -432,9 +721,9 @@ export function Automation({ feeds, run, changed }: Props) {
           "mediaCount",
         ].includes(c.field);
         return (
-          <div key={i}>
+          <div key={i} className="condition-block">
             {i > 0 && (
-              <small>
+              <small className="rule-join">
                 {(c.group ?? 0) === (r.conditions[i - 1].group ?? 0)
                   ? "AND"
                   : "OR"}
@@ -442,6 +731,7 @@ export function Automation({ feeds, run, changed }: Props) {
             )}
             <div className="condition">
               <select
+                aria-label={tr("匹配字段", "Field")}
                 value={c.field}
                 onChange={(e) =>
                   update({
@@ -469,6 +759,7 @@ export function Automation({ feeds, run, changed }: Props) {
                 ))}
               </select>
               <select
+                aria-label={tr("比较方式", "Operator")}
                 value={c.op}
                 onChange={(e) => update({ op: e.target.value as Cond["op"] })}
               >
@@ -488,6 +779,7 @@ export function Automation({ feeds, run, changed }: Props) {
               </select>
               {c.field === "status" ? (
                 <select
+                  aria-label={tr("匹配值", "Value")}
                   value={c.value}
                   onChange={(e) => update({ value: e.target.value })}
                 >
@@ -498,6 +790,7 @@ export function Automation({ feeds, run, changed }: Props) {
                 <input
                   required
                   maxLength={256}
+                  aria-label={tr("匹配值", "Value")}
                   value={c.value}
                   placeholder={
                     c.field === "type"
@@ -513,9 +806,12 @@ export function Automation({ feeds, run, changed }: Props) {
               )}
               <button
                 type="button"
+                aria-label={tr("删除条件", "Remove condition")}
                 disabled={r.conditions.length === 1}
                 onClick={() =>
-                  patch({ conditions: r.conditions.filter((x) => x !== c) })
+                  patch({
+                    conditions: r.conditions.filter((x) => x !== c),
+                  })
                 }
               >
                 ×
@@ -535,7 +831,7 @@ export function Automation({ feeds, run, changed }: Props) {
                   })
                 }
               >
-                ＋ AND · {tr("添加条件", "Add condition")}
+                <Plus /> AND · {tr("添加条件", "Add condition")}
               </button>
             )}
           </div>
@@ -547,15 +843,33 @@ export function Automation({ feeds, run, changed }: Props) {
           patch({
             conditions: [
               ...r.conditions,
-              { ...empty(), group: 1 + (r.conditions.at(-1)?.group ?? 0) },
+              {
+                ...empty(),
+                group: 1 + (r.conditions.at(-1)?.group ?? 0),
+              },
             ],
           })
         }
       >
-        ＋ OR · {tr("添加条件组", "Add group")}
+        <Plus /> OR · {tr("添加条件组", "Add group")}
       </button>
-      <strong>{tr("执行动作", "Actions")}</strong>
-      <div className="feed-actions">
+    </section>
+  );
+}
+function RuleActions({
+  r,
+  patch,
+  tagText,
+  onTags,
+}: RuleFields & { tagText: string; onTags: (value: string) => void }) {
+  return (
+    <section className="rule-then">
+      <h3>
+        <Zap />
+        {tr("执行动作", "Then")}
+      </h3>
+      <div className="rule-actions">
+        {" "}
         {entries(labels).map(([a, label]) => (
           <label key={a}>
             <input
@@ -573,12 +887,14 @@ export function Automation({ feeds, run, changed }: Props) {
           </label>
         ))}
       </div>
+      <label className="rule-tags" htmlFor="rule-tags">
+        <Tags />
+        {tr("添加标签", "Tags")}
+      </label>
       <input
-        value={tags}
-        onChange={(e) => {
-          tag(e.target.value);
-          preview(undefined);
-        }}
+        id="rule-tags"
+        value={tagText}
+        onChange={(e) => onTags(e.target.value)}
         placeholder={tr("添加标签，用逗号分隔", "Add tags, comma separated")}
       />
       {r.actions.some((a) =>
@@ -592,176 +908,136 @@ export function Automation({ feeds, run, changed }: Props) {
             )}
           </small>
           <select
+            aria-label={tr("AI 语言", "AI language")}
             value={r.language}
             onChange={(e) => patch({ language: e.target.value })}
           >
-            {["zh-CN", "zh-TW", "en", "ja", "fr-FR"].map((l) => (
-              <option key={l}>{l}</option>
+            {Object.entries({
+              "zh-CN": "简体中文",
+              "zh-TW": "繁體中文",
+              en: "English",
+              ja: "日本語",
+              "fr-FR": "Français",
+            }).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
             ))}
           </select>
         </>
       )}
-      {(r.rewrites || []).map((item, i) => (
-        <div className="feed-actions" key={i}>
-          {(["from", "to"] as const).map((k) => (
-            <input
-              key={k}
-              style={{ flex: 1, minWidth: 100 }}
-              required={k === "from"}
-              maxLength={256}
-              placeholder={
-                k === "from"
-                  ? tr("查找文本", "Find")
-                  : tr("替换为（留空删除）", "Replace or leave empty")
+      <details>
+        <summary>
+          <TextCursorInput />
+          {tr("内容重写", "Rewrite text")} {r.rewrites?.length || ""}
+          <ChevronDown />
+        </summary>{" "}
+        {(r.rewrites || []).map((item, i) => (
+          <div className="feed-actions" key={i}>
+            {(["from", "to"] as const).map((k) => (
+              <input
+                key={k}
+                style={{ flex: 1, minWidth: 100 }}
+                required={k === "from"}
+                maxLength={256}
+                placeholder={
+                  k === "from"
+                    ? tr("查找文本", "Find")
+                    : tr("替换为（留空删除）", "Replace or leave empty")
+                }
+                value={item[k]}
+                onChange={(e) =>
+                  patch({
+                    rewrites: r.rewrites?.map((v, n) =>
+                      n === i ? { ...v, [k]: e.target.value } : v,
+                    ),
+                  })
+                }
+              />
+            ))}
+            <button
+              type="button"
+              onClick={() =>
+                patch({
+                  rewrites: r.rewrites?.filter((x) => x !== item),
+                })
               }
-              value={item[k]}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() =>
+            patch({
+              rewrites: [...(r.rewrites || []), { from: "", to: "" }],
+            })
+          }
+        >
+          ＋ {tr("内容重写", "Rewrite text")}
+        </button>
+      </details>
+      <details>
+        <summary>
+          <Webhook />
+          Webhook {(r.webhook ? 1 : 0) + (r.webhooks?.length || 0) || ""}
+          <ChevronDown />
+        </summary>
+        <input
+          type="url"
+          placeholder="Webhook · https://"
+          value={r.webhook}
+          onChange={(e) => patch({ webhook: e.target.value.trim() })}
+        />
+        {r.webhooks?.map((hook, i) => (
+          <div className="feed-actions" key={i}>
+            <input
+              style={{ flex: 1 }}
+              type="url"
+              required
+              placeholder="https://"
+              value={hook}
               onChange={(e) =>
                 patch({
-                  rewrites: r.rewrites?.map((v, n) =>
-                    n === i ? { ...v, [k]: e.target.value } : v,
+                  webhooks: r.webhooks?.map((x, n) =>
+                    i === n ? e.target.value.trim() : x,
                   ),
                 })
               }
             />
-          ))}
-          <button
-            type="button"
-            onClick={() =>
-              patch({ rewrites: r.rewrites?.filter((x) => x !== item) })
-            }
-          >
-            ×
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={() =>
-          patch({ rewrites: [...(r.rewrites || []), { from: "", to: "" }] })
-        }
-      >
-        ＋ {tr("内容重写", "Rewrite text")}
-      </button>
-      <input
-        type="url"
-        placeholder="Webhook · https://"
-        value={r.webhook}
-        onChange={(e) => patch({ webhook: e.target.value.trim() })}
-      />
-      {r.webhooks?.map((hook, i) => (
-        <div className="feed-actions" key={i}>
-          <input
-            style={{ flex: 1 }}
-            type="url"
-            required
-            placeholder="https://"
-            value={hook}
-            onChange={(e) =>
-              patch({
-                webhooks: r.webhooks?.map((x, n) =>
-                  i === n ? e.target.value.trim() : x,
-                ),
-              })
-            }
-          />
-          <button
-            type="button"
-            onClick={() =>
-              patch({ webhooks: r.webhooks?.filter((_, n) => n !== i) })
-            }
-          >
-            ×
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={() => patch({ webhooks: [...(r.webhooks || []), ""] })}
-      >
-        ＋ Webhook
-      </button>
-      {(r.webhook || !!r.webhooks?.length) && (
-        <label>
-          <input
-            type="checkbox"
-            checked={!!r.extended}
-            onChange={(e) => patch({ extended: e.target.checked })}
-          />
-          {tr(
-            "发送正文、附件与来源信息",
-            "Include body, attachments and source",
-          )}
-        </label>
-      )}
-      <small>
-        {tr(
-          "至少选择一个动作、标签或 Webhook。历史批量执行只处理本地动作，不发送通知或 Webhook。",
-          "Choose an action, tag or webhook. History only applies local actions.",
-        )}
-      </small>
-      <div className="feed-actions">
-        <button className="primary">{tr("保存规则", "Save rule")}</button>
-        <button type="button" onClick={() => test(0)}>
-          {tr("预览匹配", "Preview")}
-        </button>
-        <button type="button" onClick={() => edit()}>
-          {tr("取消", "Cancel")}
-        </button>
-      </div>
-      {hits && (
-        <div className="rule-box">
-          <strong>
-            {tr("匹配", "Matched")} {hits.length} · {tr("第", "Page ")}
-            {1 + offset / 20}
-          </strong>
-          {hits.map((h) => (
-            <p key={h.id}>
-              {h.source} · {h.title}
-            </p>
-          ))}
-          <div className="feed-actions">
             <button
               type="button"
-              disabled={!offset}
-              onClick={() => test(offset - 20)}
-            >
-              ←
-            </button>
-            <button
-              type="button"
-              disabled={!more}
-              onClick={() => test(offset + 20)}
-            >
-              →
-            </button>
-            <button
-              type="button"
-              disabled={
-                !hits.length ||
-                (!current().tags.length &&
-                  !r.rewrites?.length &&
-                  !r.actions.some((a) =>
-                    ["read", "star", "hide", "full", "original"].includes(a),
-                  ))
-              }
               onClick={() =>
-                confirm(
-                  tr(
-                    "仅对本页匹配文章执行本地动作？",
-                    "Apply local actions to these matches?",
-                  ),
-                ) &&
-                test(
-                  0,
-                  hits.map((h) => h.id),
-                )
+                patch({
+                  webhooks: r.webhooks?.filter((_, n) => n !== i),
+                })
               }
             >
-              {tr("对本页执行", "Apply to page")}
+              ×
             </button>
           </div>
-        </div>
-      )}
-    </form>
+        ))}
+        <button
+          type="button"
+          onClick={() => patch({ webhooks: [...(r.webhooks || []), ""] })}
+        >
+          ＋ Webhook
+        </button>
+        {(r.webhook || !!r.webhooks?.length) && (
+          <label>
+            <input
+              type="checkbox"
+              checked={!!r.extended}
+              onChange={(e) => patch({ extended: e.target.checked })}
+            />
+            {tr(
+              "发送正文、附件与来源信息",
+              "Include body, attachments and source",
+            )}
+          </label>
+        )}
+      </details>
+    </section>
   );
 }

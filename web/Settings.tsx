@@ -1,6 +1,11 @@
 import { SettingChoice } from "./SettingChoice";
 import { exportData } from "./exportData";
-import { Automation, autoTab, useAutomation } from "./Automation";
+import {
+  Automation,
+  autoTab,
+  useAutomation,
+  confirmDiscard,
+} from "./Automation";
 import { FontPicker } from "./Fonts";
 import { useAppearance } from "./Typography";
 import { config, hasPending } from "./offlineCache";
@@ -60,7 +65,10 @@ export function Settings({
   close: () => void;
   changed: () => void;
 }) {
-  const [editor, openEditor] = useState(modal === t("订阅管理") ? modal : "");
+  const [editor, openEditor] = useState(
+    modal === t("订阅管理") || modal === autoTab ? modal : "",
+  );
+  const [dirty, setDirty] = useState(false);
   const [note, say] = useState(""),
     [busy, working] = useState(false),
     [token, reveal] = useState(""),
@@ -321,6 +329,38 @@ export function Settings({
             ]}
             onChange={(theme) => updateFont({ theme })}
           />
+          <div className="choice-row">
+            <span id="accent-label">{tr("主题色", "Accent color")}</span>
+            <div
+              className="accent-options"
+              role="radiogroup"
+              aria-labelledby="accent-label"
+            >
+              {(
+                [
+                  ["default", tr("默认", "Default")],
+                  ["teal", tr("青碧", "Teal")],
+                  ["blue", tr("海蓝", "Blue")],
+                  ["purple", tr("紫罗兰", "Violet")],
+                  ["rose", tr("玫红", "Rose")],
+                  ["orange", tr("琥珀", "Amber")],
+                  ["green", tr("森林绿", "Forest")],
+                ] as const
+              ).map(([accentColor, name]) => (
+                <label key={accentColor} title={name}>
+                  <input
+                    type="radio"
+                    aria-label={name}
+                    name="accent-color"
+                    value={accentColor}
+                    checked={(p.accentColor ?? "default") === accentColor}
+                    onChange={() => updateFont({ accentColor })}
+                  />
+                  <span data-accent={accentColor} aria-hidden="true" />
+                </label>
+              ))}
+            </div>
+          </div>
           <SettingChoice<NonNullable<Prefs["interfaceSize"]>>
             label={tr("界面字号", "Interface size")}
             value={p.interfaceSize ?? "standard"}
@@ -702,14 +742,18 @@ export function Settings({
       busy={busy}
       note={note}
       editor={editor}
-      openFeeds={() => openEditor(t("订阅管理"))}
+      openEditor={(name) => {
+        say("");
+        openEditor(name);
+      }}
+      canLeave={() => !dirty || confirmDiscard()}
       back={() => {
         openEditor("");
         say("");
       }}
     >
       {editor === autoTab ? (
-        <Automation {...{ feeds, run, changed }} />
+        <Automation {...{ feeds, run, changed, setDirty }} />
       ) : (
         <FeedManager {...{ feeds, changed, run, opml }} />
       )}

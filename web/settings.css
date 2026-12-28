@@ -195,8 +195,7 @@
   border: 0;
   padding: 5px 0;
 }
-.settings-content :is(button, select),
-.settings-detail button {
+.settings-content :is(button, select) {
   padding: 6px 12px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -207,16 +206,14 @@
 .settings-content input[type="range"] {
   max-width: 60%;
 }
-.settings-content button.primary,
-.settings-detail button.primary {
+.settings-content button.primary {
   background: var(--action);
   color: light-dark(white, #042c28);
   border-color: transparent;
   font-weight: 600;
   margin: 9px 6px 0 0;
 }
-.settings-content button:hover,
-.settings-detail button:hover {
+.settings-content button:hover {
   filter: brightness(0.92);
   border-color: var(--muted);
 }
@@ -295,21 +292,8 @@
   width: max-content;
   max-width: 90%;
 }
-.settings-detail > div {
-  display: flex;
-  flex-direction: column;
-  max-height: 85dvh;
-}
-.settings-detail .setting-actions {
-  padding: 14px 24px;
-  border-bottom: 1px solid var(--line);
-}
-.settings-detail h2 {
-  margin: 0;
-}
 @media (max-width: 750px) {
-  .settings-center,
-  .settings-detail {
+  .settings-center {
     width: 100vw;
     height: 100dvh;
     max-height: 100dvh;
@@ -317,9 +301,7 @@
     border: 0;
     border-radius: 0;
   }
-  .settings-detail > div {
-    max-height: 100dvh;
-  }
+
   .settings-grid {
     grid-template-columns: 100%;
     grid-template-rows: auto minmax(0, 1fr);
@@ -532,15 +514,6 @@
 .settings-nav button:hover,
 .settings-results .on {
   background: var(--chosen);
-}
-.settings-detail {
-  background: var(--paper);
-}
-.settings-detail fieldset {
-  background: var(--card);
-}
-.settings-detail :is(select, input) {
-  accent-color: var(--action);
 }
 .choice-row {
   display: flex;
@@ -1293,4 +1266,39 @@
   .feed-scroll {
     overflow: visible;
   }
+}
+
+main[data-accent]:not([data-accent="default"]) .settings-center {
+  --action: var(--accent);
+  --tint: var(--accent);
+  --chosen: color-mix(in srgb, var(--accent) 15%, var(--card));
+}
+.choice-row .accent-options {
+  gap: 6px;
+  flex-wrap: wrap;
+  background: transparent;
+}
+.choice-row .accent-options label span {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: light-dark(white, #171717);
+}
+.accent-options [data-accent="default"] {
+  --tone: light-dark(#333, #eee);
+}
+.accent-options input:checked + span::after {
+  content: "";
+  width: 5px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.accent-options input:focus-visible + span {
+  outline-offset: 2px;
 }

@@ -1331,43 +1331,36 @@ dialog:has(.offline-panel) .panel {
 .body :is(code, pre, kbd, samp) {
   font-family: ui-monospace, monospace;
 }
-.automation,
-.rule-box,
 .schedule {
   display: grid;
   gap: 10px;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
-.rule-box {
-  border: 1px solid var(--line);
-  padding: 12px;
-  border-radius: 12px;
-  overflow-wrap: anywhere;
-}
-.automation .condition {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: 1fr 1fr 1.4fr auto;
-}
-.automation .condition > * {
-  min-width: 0;
-  margin: 0;
-  width: 100%;
-}
-.automation small,
 .schedule small {
   line-height: 1.6;
 }
-.automation .feed-actions label {
-  margin: 0 8px 0 0;
+
+[data-accent="teal"] {
+  --tone: light-dark(#08776e, #5eead4);
 }
-@media (max-width: 560px) {
-  .automation .condition {
-    grid-template-columns: 1fr 1fr auto;
-  }
-  .automation .condition input {
-    grid-row: 2;
-    grid-column: 1/4;
-  }
+[data-accent="blue"] {
+  --tone: light-dark(#1d5cc2, #8dc2ff);
+}
+[data-accent="purple"] {
+  --tone: light-dark(#7144bd, #c4a7ff);
+}
+[data-accent="rose"] {
+  --tone: light-dark(#b62960, #ff9dbf);
+}
+[data-accent="orange"] {
+  --tone: light-dark(#a54d09, #ffb66c);
+}
+[data-accent="green"] {
+  --tone: light-dark(#27743d, #86db9b);
+}
+main[data-accent]:not([data-accent="default"]) {
+  --accent: var(--tone);
+  --selected: color-mix(in srgb, var(--accent) 15%, var(--paper));
+  accent-color: var(--accent);
 }

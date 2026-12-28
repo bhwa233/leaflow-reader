@@ -90,6 +90,7 @@ import { Article } from "./Article";
 import { Settings } from "./Settings";
 import "./style.css";
 import "./settings.css";
+import "./automation.css";
 import { type Item, markRead, useSync } from "./sync";
 const hasExcerpt = (i: Item) => !!i.description && i.description !== i.title;
 function age(value: string | number) {
@@ -1442,6 +1443,7 @@ function App() {
       }
       data-size={p.interfaceSize || "standard"}
       data-theme={p.theme}
+      data-accent={p.accentColor ?? "default"}
       className={"pane-" + pane}
     >
       <aside>

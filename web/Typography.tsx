@@ -11,6 +11,7 @@ type ReadingStyle = Pick<
   | "contentLineHeight"
   | "readerWidth"
   | "theme"
+  | "accentColor"
   | "interfaceSize"
 >;
 export function Typography({

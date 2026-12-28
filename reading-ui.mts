@@ -143,7 +143,6 @@ try {
   await p.locator(".feed-rules").first().waitFor();
   await p.keyboard.press("Escape");
   await p.getByRole("button", { name: "自动化", exact: true }).click();
-  await p.getByRole("button", { name: "管理规则" }).click();
   await p.getByText("新建规则", { exact: false }).click();
   await p.getByPlaceholder("规则名称").fill("测试规则");
   await p.getByPlaceholder("匹配值").fill("阅读测试文章");
@@ -154,10 +153,25 @@ try {
     .waitFor({ timeout: 7000 });
   await p.getByRole("button", { name: "保存规则" }).click();
   await p
-    .locator(".rule-box strong")
+    .locator(".rule-item strong")
     .filter({ hasText: "测试规则" })
     .first()
     .waitFor({ timeout: 7000 });
+  await p.locator(".rule-footer .primary:disabled").waitFor();
+  await p.locator('.rule-commands [title="复制"]').click();
+  assert.equal(
+    await p.getByPlaceholder("规则名称").inputValue(),
+    "测试规则 (2)",
+  );
+  await p.getByRole("button", { name: /添加条件组/ }).click();
+  assert.equal(await p.locator(".condition").count(), 2);
+  p.once("dialog", (d) => d.dismiss());
+  await p.locator(".settings-nav").getByText("订阅管理").click();
+  assert.equal(await p.locator(".condition").count(), 2);
+  await p.locator(".rule-footer").getByText("取消").click();
+  assert.equal(await p.getByPlaceholder("规则名称").inputValue(), "测试规则");
+  await p.locator(".auto-tabs").getByText("执行记录").click();
+  await p.getByText("最近执行记录").waitFor();
   await p.keyboard.press("Escape");
   await p.keyboard.press("Escape");
   console.log(
@@ -315,6 +329,11 @@ try {
   const font = menu.getByLabel("阅读字体");
   assert.equal(await font.locator("option").count(), 10);
   await font.selectOption("SimSun");
+  await p.waitForFunction(() =>
+    getComputedStyle(document.querySelector(".body")!).fontFamily.includes(
+      "SimSun",
+    ),
+  );
   for (const selector of ["article>h1", ".body"]) {
     assert.match(
       await p
@@ -408,6 +427,8 @@ try {
     .locator(".settings-nav [aria-current]")
     .filter({ hasText: "外观" })
     .waitFor();
+  await p.getByRole("radio", { name: "海蓝" }).check();
+  await p.locator('main[data-accent="blue"]').waitFor();
   await p.getByLabel("界面字体").click();
   await shot("interface-font-options");
   await p.keyboard.press("Escape");
