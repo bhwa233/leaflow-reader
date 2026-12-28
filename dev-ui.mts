@@ -2,7 +2,7 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync, cpSync, copyFileSync } from "node:fs";
 import postcss from "postcss";
 import tailwind from "tailwindcss";
-import { scripts } from "./browser-assets.mts";
+import { scripts, releaseNotes } from "./browser-assets.mts";
 const dir = ".ui-test";
 cpSync("web/public", dir, { recursive: true });
 copyFileSync("login.html", dir + "/login.html");
@@ -12,7 +12,7 @@ await build({
   bundle: true,
   jsx: "automatic",
   define: {
-    "import.meta.env.VITE_REVISION": JSON.stringify("dev"),
+    "import.meta.env.VITE_RELEASE_NOTES": releaseNotes(),
     "process.env.NODE_ENV": '"development"',
   },
   outfile: dir + "/dev.js",

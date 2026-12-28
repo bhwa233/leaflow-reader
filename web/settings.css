@@ -156,7 +156,8 @@
   color: var(--muted);
   font-size: 12px;
 }
-.settings-version a {
+.settings-version button {
+  padding: 5px 6px;
   color: var(--tint);
   font: 11px monospace;
 }

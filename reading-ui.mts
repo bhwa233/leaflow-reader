@@ -76,6 +76,11 @@ try {
     )
     .run();
   const p = await login();
+  const shot = async (name: string) => {
+    if (process.env.SHOTS)
+      await p.screenshot({ path: process.env.SHOTS + "/" + name + ".png" });
+  };
+
   await p.locator(".item").first().click({ button: "right" });
   await p.getByRole("menuitem", { name: "复制标题" }).waitFor();
   await p.keyboard.press("Escape");
@@ -88,6 +93,19 @@ try {
   await p.keyboard.press("Escape");
   await p.keyboard.press("?");
   await p.locator(".key-list").waitFor();
+  assert.equal(await p.locator(".key-list h3").count(), 4);
+  assert.deepEqual(
+    await p
+      .locator(".key-row")
+      .filter({ hasText: "全部标为已读" })
+      .locator("kbd")
+      .allTextContents(),
+    ["Shift", "A"],
+  );
+  await shot("shortcut-guide");
+  await p.emulateMedia({ colorScheme: "dark" });
+  await shot("shortcut-dark");
+  await p.emulateMedia({ colorScheme: "light" });
   await p.keyboard.press("Escape");
   console.log("PASS article menu, visible read/undo, filters and shortcuts");
   await p.locator(".item").nth(1).click({ button: "right" });
@@ -179,10 +197,6 @@ try {
   );
   const title = (n: number) =>
     p.getByText("阅读测试文章 " + n, { exact: true }).first();
-  const shot = async (name: string) => {
-    if (process.env.SHOTS)
-      await p.screenshot({ path: process.env.SHOTS + "/" + name + ".png" });
-  };
   await p.locator(".article .headline :is(svg,img)").first().waitFor();
   await p.locator(".article .preview").waitFor();
   assert.deepEqual(
@@ -420,6 +434,20 @@ try {
     "system-ui",
   );
   await shot("settings");
+  await p.locator(".settings-version button").click();
+  await p
+    .locator('.release-body[lang="zh-CN"]')
+    .filter({ hasText: /[一-龥]/ })
+    .waitFor();
+  await shot("release-guide");
+  await p.locator(".release-head button").click();
+  await p
+    .locator(".release-body[lang=en]")
+    .filter({ hasText: /[A-Za-z]/ })
+    .waitFor();
+  await p.keyboard.press("Escape");
+  await p.locator(".reader-guide").waitFor({ state: "detached" });
+  assert(await p.locator(".settings-center").isVisible());
   await p.keyboard.press("Control+k");
   await p.getByPlaceholder("搜索设置").fill("行距");
   await p.keyboard.press("Enter");
@@ -634,6 +662,14 @@ try {
   console.log("PASS timeline scroll position restored");
   await p.setViewportSize({ width: 390, height: 844 });
   await p.locator(".timeline .scroll").evaluate((el) => (el.scrollTop = 0));
+  await p.keyboard.press("?");
+  const keys = p.locator(".key-list");
+  await keys.waitFor();
+  assert(await keys.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await shot("mobile-shortcuts");
+  await keys.getByText("Esc", { exact: true }).scrollIntoViewIfNeeded();
+  await p.locator(".guide-title button").click();
+  await p.locator(".reader-guide").waitFor({ state: "detached" });
   const touchRow = p.locator(".item").first();
   await touchRow.dispatchEvent("touchstart", {
     touches: [{ identifier: 1, clientX: 120, clientY: 130 }],
@@ -704,6 +740,10 @@ try {
   await p.locator('[aria-label="菜单"]').click();
   await p.locator(".brand").getByRole("button", { name: "添加订阅" }).click();
   await p.locator("dialog input").first().waitFor();
+  await p.locator(".settings-version button").click();
+  await p.locator(".release-body").waitFor();
+  await shot("mobile-notes");
+  await p.locator(".guide-title button").click();
   await p.getByRole("button", { name: "设置目录" }).click();
   await p.getByRole("button", { name: "外观", exact: true }).click();
   assert.equal(

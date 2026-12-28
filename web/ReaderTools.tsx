@@ -412,29 +412,3 @@ export function MenuLayer({
     </div>
   );
 }
-export function shortcuts() {
-  return (
-    <div className="key-list">
-      {Object.entries({
-        "J / K": tr("下一篇 / 上一篇", "Next / previous"),
-        "N / P": tr("下篇 / 上篇未读", "Next / previous unread"),
-        "]": tr("下个未读源", "Next unread feed"),
-        M: tr("已读 / 未读", "Toggle read"),
-        S: tr("收藏", "Bookmark"),
-        O: tr("打开原文", "Original"),
-        V: tr("列表视图", "Layout"),
-        R: tr("刷新", "Refresh"),
-        F: tr("提取全文", "Full text"),
-        T: tr("翻译", "Translate"),
-        "Shift A": tr("批量已读", "Mark all read"),
-        "/": tr("搜索", "Search"),
-        Esc: tr("返回", "Back"),
-      }).map(([k, v]) => (
-        <div key={k}>
-          <kbd>{k}</kbd>
-          {v}
-        </div>
-      ))}
-    </div>
-  );
-}

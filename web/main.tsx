@@ -1,3 +1,4 @@
+import { ShortcutGuide } from "./Guides";
 import { FeedIcon } from "./FeedIcon";
 import { syncMinutes } from "./syncInterval";
 import "./register";
@@ -14,7 +15,6 @@ import {
   SearchPanel,
   emptySearch,
   saveOffline,
-  shortcuts,
   tr,
   highlight,
   updateFeed,
@@ -190,6 +190,7 @@ function App() {
     [id, select] = useState(""),
     [pane, show] = useState("list"),
     [modal, settings] = useState(""),
+    [guide, setGuide] = useState(false),
     [query, search] = useState(""),
     [notice, tell] = useState(""),
     [busy, setBusy] = useState(false);
@@ -836,7 +837,7 @@ function App() {
     setPopup({ x: e.clientX, y: e.clientY, actions, body });
   }
   function help() {
-    menuAt({ clientX: innerWidth / 2 - 140, clientY: 80 }, [], shortcuts());
+    setGuide(true);
   }
   function bulkMenu(e: React.MouseEvent) {
     if (demo) {
@@ -2018,6 +2019,7 @@ function App() {
           )}
         </section>
       )}
+      {guide && <ShortcutGuide demo={demo} close={() => setGuide(false)} />}
       {modal && (
         <Settings
           {...{ modal, p }}

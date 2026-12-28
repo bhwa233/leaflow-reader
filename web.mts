@@ -1,5 +1,5 @@
 import { deploymentOverrides } from "./deployment.mts";
-import { scripts } from "./browser-assets.mts";
+import { scripts, releaseNotes } from "./browser-assets.mts";
 import { build } from "vite";
 import {
   readFileSync,
@@ -13,9 +13,7 @@ import autoprefixer from "autoprefixer";
 await build({
   root: "web",
   define: {
-    "import.meta.env.VITE_REVISION": JSON.stringify(
-      (process.env.GITHUB_SHA ?? "").slice(0, 7),
-    ),
+    "import.meta.env.VITE_RELEASE_NOTES": releaseNotes(),
   },
   esbuild: { jsx: "automatic" },
   build: {

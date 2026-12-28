@@ -1,3 +1,4 @@
+import { ReleaseNotes } from "./Guides";
 import { version } from "../package.json";
 import {
   useEffect,
@@ -79,6 +80,7 @@ export function SettingsCenter({
     [menu, setMenu] = useState(false),
     [query, setQuery] = useState(""),
     [index, setIndex] = useState(0);
+  const [notes, setNotes] = useState(false);
   const hits = findSettings(content.current, query);
   const [visible, show] = useState("");
   useEffect(() => {
@@ -293,14 +295,14 @@ export function SettingsCenter({
           </nav>
           <div className="settings-version">
             <span>Leaflow</span>
-            <a
-              href={`https://github.com/bhwa233/leaflow-reader/releases/tag/v${version}`}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setNotes(true)}
               title={tr("更新日志", "Release notes")}
             >
               v{version}
-            </a>
+            </button>
           </div>
         </div>
         <div
@@ -341,6 +343,9 @@ export function SettingsCenter({
           </fieldset>
         )}
         {status}
+        {notes && (
+          <ReleaseNotes version={version} close={() => setNotes(false)} />
+        )}
       </div>
     </dialog>
   );

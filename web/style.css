@@ -945,8 +945,7 @@ aside {
 .action-sheet:has(.advanced) {
   width: 315px;
 }
-.action-sheet > button,
-.key-list > div {
+.action-sheet > button {
   display: flex;
   width: 100%;
   justify-content: flex-start;
@@ -995,10 +994,6 @@ aside {
 .advanced > div button {
   padding: 2px;
   font-size: 11px;
-}
-.key-list kbd {
-  min-width: 62px;
-  color: var(--muted);
 }
 .media {
   display: flex;
@@ -1358,4 +1353,120 @@ main[data-accent] {
   --accent: var(--tone);
   --selected: color-mix(in srgb, var(--accent) 15%, var(--paper));
   accent-color: var(--accent);
+}
+
+.reader-guide {
+  width: min(680px, 94vw);
+  max-width: 94vw;
+  max-height: 90dvh;
+  background: var(--card, var(--paper));
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 20px 70px #0003;
+}
+.guide-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(90dvh - 2px);
+  font-size: calc(14px + var(--delta));
+}
+.guide-title,
+.release-head,
+.key-row,
+.key-list h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.guide-title {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.guide-title > svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+.reader-guide .guide-title h2 {
+  margin: 0 auto 0 0;
+  font-size: 18px;
+}
+.guide-title button {
+  background: var(--fog);
+  padding: 8px;
+  border-radius: 50%;
+}
+.key-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 36px;
+  padding: 20px 24px 24px;
+  overflow: auto;
+}
+.key-list h3,
+.release-body h3 {
+  color: var(--accent);
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+.key-row {
+  min-height: 40px;
+  justify-content: space-between;
+}
+.key-row + .key-row {
+  border-top: 1px solid var(--line);
+}
+.key-row > span:last-child {
+  white-space: nowrap;
+  color: var(--muted);
+}
+.key-row kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 27px;
+  height: 25px;
+  padding: 0 6px;
+  background: var(--fog);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 2px var(--line);
+  font:
+    600 13px system-ui,
+    sans-serif;
+}
+.reader-guide:has(.release-body) {
+  width: min(550px, 94vw);
+}
+.release-head {
+  padding: 12px 22px 4px;
+  justify-content: space-between;
+}
+.release-head button {
+  background: var(--chosen);
+  color: var(--accent);
+  font-size: 13px;
+}
+.release-body {
+  overflow: auto;
+  padding: 0 22px 20px;
+  line-height: 1.7;
+}
+.release-body section {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.release-body p {
+  color: var(--muted);
+  margin: 8px 0 14px;
+}
+@media (max-width: 600px) {
+  .key-list {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 16px 20px;
+  }
+  .guide-title {
+    padding: 12px 18px;
+  }
 }

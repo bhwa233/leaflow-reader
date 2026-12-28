@@ -9,6 +9,11 @@ import {
 } from "node:fs";
 import { spawnSync } from "node:child_process";
 
+export function releaseNotes() {
+  const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+  return JSON.stringify(readFileSync(`releases/v${version}.md`, "utf8"));
+}
+
 export async function scripts(outdir: string) {
   // Keep the segmented fonts out of the initial bundle and offline shell.
   for (const kind of ["sans", "serif"]) {
